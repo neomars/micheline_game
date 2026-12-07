@@ -27,7 +27,6 @@
   let lastLives = 3;
   let uiRaf = 0;
 
-  const TEMPO = { menu: 96, bronze: 104, silver: 114, gold: 126 };
   const MENU_SCENE = 'cancale';
   const BUBBLES = ['Demat ! Prêt à tout trancher ?', 'Du beurre salé, vite !', 'Attention aux oursins !', 'Les crêpes n’attendent pas !', 'Yec’hed mat !'];
 
@@ -71,8 +70,8 @@
     $('#toast').hidden = true;
     toastQueue = [];
     MG.nav.reset();
-    if (name === 'hub') { game.attract(MENU_SCENE); MG.audio.musicStart(TEMPO.menu); paintHub(); }
-    if (name === 'levels') { game.attract(MENU_SCENE); MG.audio.musicStart(TEMPO.menu); renderLevels(); }
+    if (name === 'hub') { game.attract(MENU_SCENE); MG.audio.musicStart('menu'); paintHub(); }
+    if (name === 'levels') { game.attract(MENU_SCENE); MG.audio.musicStart('menu'); renderLevels(); }
     startUiLoop();
     requestAnimationFrame(() => MG.nav.focusDefault());
   }
@@ -97,7 +96,7 @@
     go('play');
     setupHud(lv);
     game.start(lv);
-    MG.audio.musicStart(TEMPO[lv.id] || 108);
+    MG.audio.musicStart(lv.id);            // la liste d'airs du niveau : bronze, silver ou gold
   }
 
   function pause() {
@@ -354,6 +353,19 @@
     t.hidden = true; void t.offsetWidth; t.hidden = false;
     toastT = setTimeout(() => { t.hidden = true; toastT = null; if (toastQueue.length) nextToast(); }, 2600);
   }
+  /* ♪ le titre de l'air de cornemuse qui vient de commencer (affiché quelques secondes) */
+  let tuneT = null;
+  function showTune(t) {
+    if (MG.audio.isMuted()) return;
+    const tag = $('#tune-tag');
+    $('#tune-name').textContent = t.title;
+    $('#tune-sub').textContent = t.sub;
+    tag.classList.remove('out');
+    tag.hidden = true; void tag.offsetWidth; tag.hidden = false;
+    clearTimeout(tuneT);
+    tuneT = setTimeout(() => { tag.classList.add('out'); tuneT = setTimeout(() => { tag.hidden = true; }, 600); }, 5200);
+  }
+  MG.bus.on('tune', showTune);
   function renderCarnet() {
     const grid = $('#carnet-grid');
     grid.innerHTML = '';

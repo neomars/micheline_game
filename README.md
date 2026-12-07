@@ -52,6 +52,42 @@ Le jeu est une page web statique : aucun serveur, aucune compilation. Il s’ada
 - Les touches Retour (`Échap`, `Retour arrière`, `BrowserBack`, code Android 4), Sélection (`Entrée`, code 23) et Lecture/Pause sont reconnues.
 - Non testé sur un vrai téléviseur : le plus simple est de l’ouvrir dans le navigateur Silk, ou de l’emballer dans une application WebView.
 
+## La musique : cornemuse, danses de bagad et airs d’Écosse
+
+Toute la musique est **jouée à la cornemuse**, synthétisée en direct par le navigateur (aucun fichier audio). Le son imite une cornemuse écossaise (*Great Highland Bagpipe*, comme dans les bagadoù) :
+
+- un **chalumeau** (le tuyau de la mélodie : neuf notes, du sol grave au la aigu) qui ne s'arrête jamais et ne change jamais de volume, comme sur le vrai instrument ; les notes sont séparées par de petites **notes d'agrément** (coupures, doublés, grips…) placées juste avant le temps ;
+- trois **bourdons** (un grave, deux ténors) accordés sur le la du chalumeau, qui ronflent sous la mélodie ;
+- dans les niveaux, une **grosse caisse et une caisse claire** de bagad qui marquent la mesure (de plus en plus présentes, avec des roulements en or) ;
+- une petite réverbération de salle.
+
+Il y a **onze airs**, dans des mesures différentes : 3/4 (*Hanter Dro*), 2/4 (*An Dro*, gavotte), 4/4, 6/8 (marches à la cornemuse). Chaque écran a sa liste d'airs, jouée en boucle ; au retour sur un écran, on passe à l'air suivant de la liste. Le titre de l'air s'affiche un instant en bas de l'écran (« ♪ An Dro · Danse bretonne »).
+
+| Écran | Airs | Percussions |
+|---|---|---|
+| Accueil et choix du niveau | *Bro Gozh ma Zadoù* (hymne breton), *Amazing Grace*, *Tri Martolod* (chant breton popularisé par Alan Stivell) | aucune |
+| Bronze · Cancale | *An Dro* et *Hanter Dro* (danses bretonnes), *Auld Lang Syne* | légères |
+| Argent · Saint-Malo | *Scotland the Brave* (hymne écossais officieux), *Gavotte des Montagnes* (danse bretonne), *Scots Wha Hae* (l'ancien hymne écossais) | marquées |
+| Or · Mont-Saint-Michel | *A Hundred Pipers* et *Brian Boru’s March* (à 6/8), *Tri Martolod* et *An Dro* en accéléré | avec roulements |
+
+### Alan Stivell et l'hymne écossais : ce qui est dans le jeu, et ce qui n'y est pas
+
+Le jeu ne joue que des **mélodies traditionnelles**, que chacun a le droit de jouer.
+
+- *Tri Martolod* (chant breton) et *Brian Boru’s March* (marche irlandaise, morceau-titre de l'album *Brian Boru* d'Alan Stivell, 1995) sont des airs qu'Alan Stivell a rendus célèbres : c'est leur mélodie traditionnelle qui est jouée, pas ses arrangements.
+- Les compositions et les arrangements d'Alan Stivell (la *Suite sudarmoricaine*, *Pop Plinn*…) sont protégés par le droit d'auteur : ils ne sont **pas** dans le jeu.
+- L'Écosse n'a pas d'hymne national officiel. Celui que chantent les équipes de sport, *Flower of Scotland* (Roy Williamson, mort en 1990), est lui aussi encore protégé : il n'est **pas** dans le jeu non plus. À sa place : *Scotland the Brave*, l'hymne officieux de la cornemuse, et *Scots Wha Hae*, l'ancien hymne écossais (en marche lente de bagad).
+
+Pour ajouter un air dont on détient les droits (ou qui est tombé dans le domaine public), il suffit de l'écrire dans `js/core/tunes.js`.
+
+**Changer ou ajouter un air** : tout est dans `js/core/tunes.js`. Un air est une chaîne de notes (`G A B c d e f g a`, `c` = do dièse, `f` = fa dièse), avec leur durée en croches (`A2` = une noire), les notes d'agrément entre accolades (`{gde}d` = un doublé sur le ré) et des barres de mesure `|` (qui servent à placer les percussions). Un bloc de `songs` donne le titre, le sous-titre, la mesure (`meter`) et le tempo (`bpm`) ; un bloc de `lists` dit quels airs jouer sur chaque écran, et à quel tempo.
+
+**Sources des partitions.** Les mélodies sont traditionnelles ; leur mise en notes pour cornemuse s'appuie sur :
+
+- les partitions de [Breizh Partitions](https://www.celticscores.com), site sous licence Creative Commons BY-NC-SA 3.0 sauf mention contraire sur la partition, donc à réutiliser à des fins non commerciales : *Bro Gozh ma Zadoù*, *Hanter Dro* et *An Dro* — Souffle Celtic Icaunais ; *Amazing Grace* — Dave Palladino ; *Auld Lang Syne*, *Scotland the Brave*, *A Hundred Pipers* ; *Scots Wha Hae* (« Marche des soldats de Robert Bruce ») — Léonce Chomel, arrangement Renaud Olgiati (CC BY-SA). Les partitions de *Hanter Dro* et d'*An Dro* portent la mention « licence inconnue » sur le site : à remplacer avant tout usage commercial ;
+- les transcriptions de [The Session](https://thesession.org) : *Tri Martolod* (Paddy de Brún), *Gavotte des Montagnes* (Damien Rogeau) et *Brian Boru’s March* (JeffK627), transposées sur l'échelle du chalumeau, avec des ornements ajoutés par le code.
+
+
 ## Lancer le jeu
 
 Aucune installation, aucune dépendance, aucune étape de compilation : ouvrir **`index.html`** dans un navigateur récent suffit.
@@ -65,7 +101,7 @@ L’affichage s’adapte à la télé, à l’ordinateur, à la tablette et au t
 
 ## Comment c’est fait
 
-Du JavaScript « classique » (pas de module, pas de bibliothèque) sur un `<canvas>` 2D, avec des menus en HTML/CSS par-dessus. Tout le graphisme est **dessiné par le code** (aucune image) et le son est **synthétisé** (WebAudio : bruitages et petite gavotte en boucle, aucun fichier audio).
+Du JavaScript « classique » (pas de module, pas de bibliothèque) sur un `<canvas>` 2D, avec des menus en HTML/CSS par-dessus. Tout le graphisme est **dessiné par le code** (aucune image) et le son est **synthétisé** (WebAudio : bruitages et airs de cornemuse, aucun fichier audio).
 
 ```
 index.html            structure des écrans (accueil, niveaux, jeu, pause, résultat…)
@@ -73,7 +109,8 @@ css/style.css         style « affiche bretonne » (contours marine, ombres fran
 fonts/                police Lilita One (licence SIL OFL 1.1)
 js/core/util.js       outils (maths, hasard, stockage local, mini bus d’événements)
 js/core/nav.js        navigation à la télécommande : focus spatial, Sélection, Retour, mode télé
-js/core/audio.js      bruitages et musique synthétisés
+js/core/tunes.js      les airs de cornemuse (notation ABC-lite) et les listes de lecture de chaque écran
+js/core/audio.js      bruitages, et synthèse de la cornemuse : chalumeau, bourdons, caisse claire, séquenceur
 js/art/draw.js        petits outils de dessin (contours épais, dégradés, brillances…)
 js/art/ornaments.js   hermines, triskell, dentelle, fanions, gwenn-ha-du
 js/art/products.js    les produits bretons, l’oursin et les bonus
@@ -94,4 +131,5 @@ L’accueil (`#screen-hub` dans `index.html`) contient déjà la carte « Jeu 2 
 ## Crédits
 
 - Police **Lilita One** © Juan Montoreano, sous licence [SIL Open Font License 1.1](fonts/LilitaOne-OFL.txt).
+- Mélodies et partitions de cornemuse : voir « La musique » ci-dessus (airs traditionnels ; partitions de Breizh Partitions et de The Session).
 - Tout le reste (dessins, sons, code) a été créé pour ce projet.
