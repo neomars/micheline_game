@@ -52,16 +52,51 @@ Le jeu est une page web statique : aucun serveur, aucune compilation. Il s’ada
 - Les touches Retour (`Échap`, `Retour arrière`, `BrowserBack`, code Android 4), Sélection (`Entrée`, code 23) et Lecture/Pause sont reconnues.
 - Non testé sur un vrai téléviseur : le plus simple est de l’ouvrir dans le navigateur Silk, ou de l’emballer dans une application WebView.
 
-## La musique : cornemuse, danses de bagad et airs d’Écosse
+## La musique : de vrais enregistrements
 
-Toute la musique est **jouée à la cornemuse**, synthétisée en direct par le navigateur (aucun fichier audio). Le son imite une cornemuse écossaise (*Great Highland Bagpipe*, comme dans les bagadoù) :
+La musique est faite de **vrais enregistrements libres de droits** (dossier `music/`, des MP3), pas de musique synthétisée. Un seul élément `<audio>` les joue, avec un court fondu quand on change d’écran. Chaque écran a sa liste de pistes ; au retour sur un écran, on passe à la piste suivante. Le titre et l’interprète s’affichent un instant en bas de l’écran (« ♪ Hanter dro – An dro · Cornemuse et bombarde · Breizh Partitions »), et le bouton **La musique** de l’écran des niveaux donne les crédits et les licences. Le bouton son coupe tout ; la musique s’arrête quand l’onglet est masqué ; si un fichier manque ou ne se lit pas, le jeu passe à la piste suivante, puis, si toute la liste est en échec, à la cornemuse synthétisée (voir plus bas) : jamais de silence.
+
+<!-- MUSIQUE:DEBUT -->
+| Écran | Pistes, dans l’ordre (interprète · licence) |
+|---|---|
+| Accueil et choix du niveau | *Tri Martolod* (Chant traditionnel · enregistrement publié sur Breizh Partitions · CC BY-SA)<br>*Hanter dro* (Sonerien Lanhouarne (arrangement) · Breizh Partitions · CC BY-SA) |
+| Bronze · Cancale | *An dro fée de la victoire* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA)<br>*Hanter dro – An dro* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA)<br>*Hanter dro* (Sonerien Lanhouarne (arrangement) · Breizh Partitions · CC BY-SA) |
+| Argent · Saint-Malo | *Hanter dro – An dro* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA)<br>*An dro fée de la victoire* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA) |
+| Or · Mont-Saint-Michel | *Hanter dro – An dro* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA)<br>*Tri Martolod* (Chant traditionnel · enregistrement publié sur Breizh Partitions · CC BY-SA) |
+<!-- MUSIQUE:FIN -->
+
+### D’où viennent les pistes, et ce que dit leur licence
+
+Les airs eux-mêmes (*Hanter Dro*, *Tri Martolod*…) sont traditionnels. Ce sont les **enregistrements** qui ont leurs propres droits : seuls ont été retenus ceux dont la source annonce une licence libre (domaine public, ou Creative Commons BY / BY-SA). Les licences « pas d’usage commercial » (NC) et « pas de modification » (ND) sont écartées exprès, tout comme les morceaux dont la licence est « inconnue ».
+
+- **Breizh Partitions** ([partitions.bzh](https://www.partitions.bzh), aussi [celticscores.com](https://www.celticscores.com)) publie chaque partition avec un enregistrement, sous la licence choisie par l’auteur. Les quatre pistes retenues sont en **CC BY-SA**. Ce sont des enregistrements d’amateurs, qui valent ce que valent leurs prises de son. La licence oblige à nommer les auteurs (fait dans le jeu et dans `music/CREDITS.md`), à signaler les modifications (découpe, fondus, volume : idem), et toute version retouchée de ces fichiers doit rester en BY-SA ; le code du jeu n’est pas concerné.
+- **US Air Force Reserve Pipe Band** et **disque de 1927** (*La Gavotte de Guémené-sur-Scorff*, biniou et bombarde) : enregistrements du domaine public d’après Wikimedia Commons, déjà décrits dans `tools/music-sources.json`. Ils ne sont pas dans `music/` tant que `python3 tools/make-music.py` ne les a pas téléchargés (les serveurs de Wikimedia refusent les téléchargements automatiques de l’environnement où cette version a été préparée : erreur 429). Pour les pistes de l’US Air Force, la mention « œuvre du gouvernement des États-Unis » est celle de Wikimedia Commons : la page d’origine du service de musique de l’US Air Force n’a pas pu être consultée, donc elle n’a pas été recoupée à la source.
+
+### Ce qui n’a pas de version libre
+
+Pour la plupart des airs du jeu, **il n’existe pas d’enregistrement réellement libre** (à ma connaissance, en décembre 2026) :
+
+- *Auld Lang Syne*, *Scots Wha Hae*, *Brian Boru’s March* : aucun enregistrement à licence libre trouvé.
+- *A Hundred Pipers* à la cornemuse (Jean-Yves Le Roux) et *Amazing Grace* à la cornemuse (Dave Palladino, partitions de Breizh Partitions) : enregistrements existants, mais licence « inconnue » (ou NC) : il faudrait l’accord de leurs auteurs.
+- *Bro Gozh ma Zadoù* : la version officielle publiée par la Région Bretagne n’a pas de licence libre trouvée ; *An Dro*, *Hanter Dro*, *Tri Martolod* par un bagad : enregistrements du commerce, non libres.
+- *Alan Stivell* : ses compositions et ses enregistrements sont protégés, ils ne sont pas dans le jeu.
+
+### Ajouter ou remplacer une piste
+
+1. Décrire la piste dans `tools/music-sources.json` (titre, adresse de l’original, licence, découpe et fondus) et l’ajouter à une liste de lecture (`lists`).
+2. Lancer `python3 tools/make-music.py` (Python 3 et `ffmpeg` requis, rien d’autre) : il télécharge ce qui manque dans `tools/.cache/`, découpe, règle le volume (−18 LUFS), encode en MP3 dans `music/`, puis réécrit `music/CREDITS.md`, `js/core/tracks.js` (la liste que lit le jeu) et le tableau ci-dessus. `--offline` n’utilise que les originaux déjà présents ; `--only id…` ne traite que certaines pistes ; la variable `MUSIC_FETCH_UA` donne l’identifiant envoyé aux sites (Wikimedia demande un identifiant précis avec un contact).
+3. N’ajouter que des pistes dont on a vérifié la licence **sur la page de la source**.
+
+### Secours : la cornemuse synthétisée
+
+Quand une liste de pistes n’a aucun fichier lisible, le jeu joue **à la cornemuse**, synthétisée en direct par le navigateur (aucun fichier audio). Le son imite une cornemuse écossaise (*Great Highland Bagpipe*, comme dans les bagadoù) :
 
 - un **chalumeau** (le tuyau de la mélodie : neuf notes, du sol grave au la aigu) qui ne s'arrête jamais et ne change jamais de volume, comme sur le vrai instrument ; les notes sont séparées par de petites **notes d'agrément** (coupures, doublés, grips…) placées juste avant le temps ;
 - trois **bourdons** (un grave, deux ténors) accordés sur le la du chalumeau, qui ronflent sous la mélodie ;
 - dans les niveaux, une **grosse caisse et une caisse claire** de bagad qui marquent la mesure (de plus en plus présentes, avec des roulements en or) ;
 - une petite réverbération de salle.
 
-Il y a **onze airs**, dans des mesures différentes : 3/4 (*Hanter Dro*), 2/4 (*An Dro*, gavotte), 4/4, 6/8 (marches à la cornemuse). Chaque écran a sa liste d'airs, jouée en boucle ; au retour sur un écran, on passe à l'air suivant de la liste. Le titre de l'air s'affiche un instant en bas de l'écran (« ♪ An Dro · Danse bretonne »).
+La version synthétisée a **onze airs**, dans des mesures différentes : 3/4 (*Hanter Dro*), 2/4 (*An Dro*, gavotte), 4/4, 6/8 (marches à la cornemuse). Chaque écran a sa liste d'airs, jouée en boucle ; au retour sur un écran, on passe à l'air suivant de la liste. Le titre de l'air s'affiche un instant en bas de l'écran (« ♪ An Dro · Danse bretonne »).
 
 | Écran | Airs | Percussions |
 |---|---|---|
@@ -70,7 +105,7 @@ Il y a **onze airs**, dans des mesures différentes : 3/4 (*Hanter Dro*), 2/4 (*
 | Argent · Saint-Malo | *Scotland the Brave* (hymne écossais officieux), *Gavotte des Montagnes* (danse bretonne), *Scots Wha Hae* (l'ancien hymne écossais) | marquées |
 | Or · Mont-Saint-Michel | *A Hundred Pipers* et *Brian Boru’s March* (à 6/8), *Tri Martolod* et *An Dro* en accéléré | avec roulements |
 
-### Alan Stivell et l'hymne écossais : ce qui est dans le jeu, et ce qui n'y est pas
+#### Alan Stivell et l'hymne écossais : ce qui est dans la version synthétisée, et ce qui n'y est pas
 
 Le jeu ne joue que des **mélodies traditionnelles**, que chacun a le droit de jouer.
 
@@ -101,7 +136,7 @@ L’affichage s’adapte à la télé, à l’ordinateur, à la tablette et au t
 
 ## Comment c’est fait
 
-Du JavaScript « classique » (pas de module, pas de bibliothèque) sur un `<canvas>` 2D, avec des menus en HTML/CSS par-dessus. Tout le graphisme est **dessiné par le code** (aucune image) et le son est **synthétisé** (WebAudio : bruitages et airs de cornemuse, aucun fichier audio).
+Du JavaScript « classique » (pas de module, pas de bibliothèque) sur un `<canvas>` 2D, avec des menus en HTML/CSS par-dessus. Tout le graphisme est **dessiné par le code** (aucune image) les bruitages sont **synthétisés** (WebAudio, aucun fichier audio) ; la musique est faite de **vrais enregistrements** (`music/`), avec la cornemuse synthétisée en secours.
 
 ```
 index.html            structure des écrans (accueil, niveaux, jeu, pause, résultat…)
@@ -109,8 +144,10 @@ css/style.css         style « affiche bretonne » (contours marine, ombres fran
 fonts/                police Lilita One (licence SIL OFL 1.1)
 js/core/util.js       outils (maths, hasard, stockage local, mini bus d’événements)
 js/core/nav.js        navigation à la télécommande : focus spatial, Sélection, Retour, mode télé
-js/core/tunes.js      les airs de cornemuse (notation ABC-lite) et les listes de lecture de chaque écran
-js/core/audio.js      bruitages, et synthèse de la cornemuse : chalumeau, bourdons, caisse claire, séquenceur
+js/core/tracks.js     les pistes enregistrées et la liste de chaque écran (généré par tools/make-music.py)
+js/core/recorded.js   lecteur des pistes : un seul <audio>, fondus, enchaînement, secours
+js/core/tunes.js      les airs de la cornemuse synthétisée (notation ABC-lite) et leurs listes de lecture
+js/core/audio.js      bruitages ; synthèse de la cornemuse (secours) : chalumeau, bourdons, caisse claire, séquenceur
 js/art/draw.js        petits outils de dessin (contours épais, dégradés, brillances…)
 js/art/ornaments.js   hermines, triskell, dentelle, fanions, gwenn-ha-du
 js/art/products.js    les produits bretons, l’oursin et les bonus
@@ -122,6 +159,9 @@ js/slice/game.js      le moteur de Tranch’Breizh (zones, touches, combos, vies
 js/ui.js              écrans, HUD, progression, carnet, clavier et télécommande
 js/main.js            démarrage
 tools/gallery.html    galerie de développement : tous les dessins sur une page
+tools/make-music.py   prépare music/ : téléchargement, découpe, volume, MP3, crédits (voir « La musique »)
+tools/music-sources.json  les pistes : sources, licences, découpe, listes de lecture
+music/                les pistes MP3 et CREDITS.md (auteurs et licences)
 ```
 
 ### Ajouter le second jeu
@@ -131,5 +171,5 @@ L’accueil (`#screen-hub` dans `index.html`) contient déjà la carte « Jeu 2 
 ## Crédits
 
 - Police **Lilita One** © Juan Montoreano, sous licence [SIL Open Font License 1.1](fonts/LilitaOne-OFL.txt).
-- Mélodies et partitions de cornemuse : voir « La musique » ci-dessus (airs traditionnels ; partitions de Breizh Partitions et de The Session).
-- Tout le reste (dessins, sons, code) a été créé pour ce projet.
+- Musique : voir « La musique » ci-dessus et [`music/CREDITS.md`](music/CREDITS.md) (enregistrements et licences) ; mélodies de la version synthétisée : airs traditionnels, partitions de Breizh Partitions et de The Session.
+- Tout le reste (dessins, bruitages, code) a été créé pour ce projet.

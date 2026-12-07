@@ -1,0 +1,168 @@
+{
+  "_lisez-moi": "Sources des pistes de music/. Lancez `python3 tools/make-music.py` : il télécharge ce qui manque, découpe, normalise, encode en MP3, puis réécrit music/CREDITS.md et js/core/tracks.js. Une piste introuvable est simplement laissée de côté (la musique synthétisée prend le relais).",
+  "loudness_lufs": -18,
+  "lists": {
+    "menu": ["amazing-grace", "mist-covered-mountains", "tri-martolod", "hanter-dro-violon"],
+    "bronze": ["an-dro-victoire", "gavotte-1927", "hanter-dro-trikot", "hanter-dro-violon"],
+    "silver": ["scotland-the-brave", "dream-valley-medley", "let-erin-remember", "hanter-dro-trikot", "an-dro-victoire"],
+    "gold": ["scotland-the-brave-1995", "god-save-ireland", "amazing-grace-fling", "hanter-dro-trikot", "tri-martolod"]
+  },
+  "tracks": {
+    "scotland-the-brave": {
+      "title": "Scotland the Brave",
+      "sub": "Pipe band de l’US Air Force Reserve",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/2/28/Scotland_the_Brave_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "cache": "usaf_scotland_the_brave_2002.mp3",
+      "page": "https://commons.wikimedia.org/wiki/File:Scotland_the_Brave_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "author": "United States Air Force Reserve Pipe Band (enregistrement de 2002)",
+      "licence": "Domaine public (œuvre du gouvernement des États-Unis), d’après la fiche Wikimedia Commons",
+      "by": "US Air Force Reserve Pipe Band",
+      "lic": "Domaine public (œuvre du gouvernement des États-Unis)",
+      "fade_in": 1.0, "fade_out": 3.0
+    },
+    "scotland-the-brave-1995": {
+      "title": "Scotland the Brave",
+      "sub": "Pipe band de l’US Air Force Reserve (1995)",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/2/20/Scotland_the_Brave_%281995%29_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "cache": "usaf_scotland_the_brave_1995.mp3",
+      "page": "https://commons.wikimedia.org/wiki/File:Scotland_the_Brave_(1995)_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "author": "United States Air Force Reserve Pipe Band (enregistrement de 1995)",
+      "licence": "Domaine public (œuvre du gouvernement des États-Unis), d’après la fiche Wikimedia Commons",
+      "by": "US Air Force Reserve Pipe Band",
+      "lic": "Domaine public (œuvre du gouvernement des États-Unis)",
+      "fade_in": 1.0, "fade_out": 3.0
+    },
+    "amazing-grace": {
+      "title": "Amazing Grace",
+      "sub": "Cornemuses de l’US Air Force Reserve",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Amazing_Grace_%28bagpipe%29_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "cache": "usaf_amazing_grace_bagpipe.mp3",
+      "page": "https://commons.wikimedia.org/wiki/File:Amazing_Grace_(bagpipe)_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "author": "Sandy Jones et Scott Gunn (cornemuses), United States Air Force Reserve Pipe Band (2002)",
+      "licence": "Domaine public (œuvre du gouvernement des États-Unis), d’après la fiche Wikimedia Commons",
+      "by": "Sandy Jones, Scott Gunn · US Air Force Reserve Pipe Band",
+      "lic": "Domaine public (œuvre du gouvernement des États-Unis)",
+      "dur": 210, "fade_in": 1.5, "fade_out": 4.0
+    },
+    "amazing-grace-fling": {
+      "title": "Amazing Grace",
+      "sub": "Pipe band de l’US Air Force Reserve",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/c/cd/Amazing_Grace_%28The_Fling%29_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "cache": "usaf_amazing_grace_fling.mp3",
+      "page": "https://commons.wikimedia.org/wiki/File:Amazing_Grace_(The_Fling)_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "author": "United States Air Force Reserve Pipe Band (arrangement : Scott Gunn, 2002)",
+      "licence": "Domaine public (œuvre du gouvernement des États-Unis), d’après la fiche Wikimedia Commons",
+      "by": "US Air Force Reserve Pipe Band",
+      "lic": "Domaine public (œuvre du gouvernement des États-Unis)",
+      "fade_in": 1.0, "fade_out": 3.0
+    },
+    "mist-covered-mountains": {
+      "title": "The Mist Covered Mountains",
+      "sub": "Pipe band de l’US Air Force Reserve",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/5/5d/The_Mist_Covered_Mountains_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "cache": "usaf_mist_covered_mountains.mp3",
+      "page": "https://commons.wikimedia.org/wiki/File:The_Mist_Covered_Mountains_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "author": "United States Air Force Reserve Pipe Band (2002)",
+      "licence": "Domaine public (œuvre du gouvernement des États-Unis), d’après la fiche Wikimedia Commons",
+      "by": "US Air Force Reserve Pipe Band",
+      "lic": "Domaine public (œuvre du gouvernement des États-Unis)",
+      "fade_in": 1.2, "fade_out": 3.5
+    },
+    "dream-valley-medley": {
+      "title": "Dream Valley of Glendaurel · Bonnie Dundee",
+      "sub": "Pipe band de l’US Air Force Reserve",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/a/a6/The_Dream_Valley_of_Glendaurel%2C_The_Old_Rustic_Bridge%2C_Bonnie_Dundee%2C_Campbell%27s_Farewell_to_Redcastle_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "cache": "usaf_dream_valley_medley.mp3",
+      "page": "https://commons.wikimedia.org/wiki/File:The_Dream_Valley_of_Glendaurel,_The_Old_Rustic_Bridge,_Bonnie_Dundee,_Campbell%27s_Farewell_to_Redcastle_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "author": "United States Air Force Reserve Pipe Band (2002)",
+      "licence": "Domaine public (œuvre du gouvernement des États-Unis), d’après la fiche Wikimedia Commons",
+      "by": "US Air Force Reserve Pipe Band",
+      "lic": "Domaine public (œuvre du gouvernement des États-Unis)",
+      "dur": 200, "fade_in": 1.0, "fade_out": 4.0
+    },
+    "let-erin-remember": {
+      "title": "Let Erin Remember · The Minstrel Boy",
+      "sub": "Pipe band de l’US Air Force Reserve",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/a/aa/Let_Erin_Remember%2C_High_Road_to_Gairloch%2C_Minstrel_Boy_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "cache": "usaf_let_erin_remember.mp3",
+      "page": "https://commons.wikimedia.org/wiki/File:Let_Erin_Remember,_High_Road_to_Gairloch,_Minstrel_Boy_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "author": "United States Air Force Reserve Pipe Band (2002)",
+      "licence": "Domaine public (œuvre du gouvernement des États-Unis), d’après la fiche Wikimedia Commons",
+      "by": "US Air Force Reserve Pipe Band",
+      "lic": "Domaine public (œuvre du gouvernement des États-Unis)",
+      "fade_in": 1.0, "fade_out": 3.5
+    },
+    "god-save-ireland": {
+      "title": "God Save Ireland · Wearing of the Green",
+      "sub": "Pipe band de l’US Air Force Reserve",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/3/33/God_Save_Ireland%2C_The_Boy_From_Killane%2C_Wearing_of_the_Green_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "cache": "usaf_god_save_ireland.mp3",
+      "page": "https://commons.wikimedia.org/wiki/File:God_Save_Ireland,_The_Boy_From_Killane,_Wearing_of_the_Green_-_Pipe_Band_-_United_States_Air_Force_Reserve_Band.mp3",
+      "author": "United States Air Force Reserve Pipe Band (2002)",
+      "licence": "Domaine public (œuvre du gouvernement des États-Unis), d’après la fiche Wikimedia Commons",
+      "by": "US Air Force Reserve Pipe Band",
+      "lic": "Domaine public (œuvre du gouvernement des États-Unis)",
+      "fade_in": 1.0, "fade_out": 3.5
+    },
+    "gavotte-1927": {
+      "title": "La Gavotte de Guémené-sur-Scorff",
+      "sub": "Biniou et bombarde · disque de 1927",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/5/5f/La_Gavotte_de_Gumen-sur-Scorff_%281927%29.ogg",
+      "cache": "gavotte_gumenesurscorff_1927.ogg",
+      "page": "https://commons.wikimedia.org/wiki/File:La_Gavotte_de_Gumen-sur-Scorff_(1927).ogg",
+      "author": "Le Guennec et Le Bouc (biniou et bombarde), enregistrement de 1927 (disque Parlophone)",
+      "licence": "Domaine public (enregistrement de 1927), d’après la fiche Wikimedia Commons",
+      "by": "Le Guennec et Le Bouc (biniou, bombarde), disque de 1927",
+      "lic": "Domaine public (enregistrement de 1927)",
+      "fade_in": 0.8, "fade_out": 3.0
+    },
+    "hanter-dro-trikot": {
+      "title": "Hanter dro – An dro",
+      "sub": "Cornemuse et bombarde · Breizh Partitions",
+      "source": "https://www.celticscores.com/file/4251_Hanter_dro_an_dro_Trikot.mp3",
+      "cache": "bp_hanter_dro_an_dro_trikot.mp3",
+      "page": "https://www.partitions.bzh/partition/1646_Hanter_dro_an_dro_Trikot",
+      "author": "Patrick Duplenne (composition et arrangement) — enregistrement publié avec la partition sur Breizh Partitions",
+      "licence": "Creative Commons BY-SA, d’après la page du morceau sur Breizh Partitions",
+      "by": "Patrick Duplenne (composition, arrangement) · Breizh Partitions",
+      "lic": "CC BY-SA",
+      "fade_in": 0.4, "fade_out": 2.0
+    },
+    "an-dro-victoire": {
+      "title": "An dro fée de la victoire",
+      "sub": "Flûte et basse · Breizh Partitions",
+      "source": "https://www.celticscores.com/file/3868_An_dro_f%C3%A9e_de_la_victoire.mp3",
+      "cache": "bp_an_dro_fee_de_la_victoire.mp3",
+      "page": "https://www.partitions.bzh/partition/1520_An_dro_f_e_de_la_victoire",
+      "author": "Patrick Duplenne (composition et arrangement, 2021) — enregistrement publié avec la partition sur Breizh Partitions",
+      "licence": "Creative Commons BY-SA, d’après la page du morceau sur Breizh Partitions",
+      "by": "Patrick Duplenne (composition, arrangement) · Breizh Partitions",
+      "lic": "CC BY-SA",
+      "fade_in": 0.4, "fade_out": 2.5
+    },
+    "hanter-dro-violon": {
+      "title": "Hanter dro",
+      "sub": "Violon · Breizh Partitions",
+      "source": "https://www.celticscores.com/file/2123_Hanter_Dro.mp3",
+      "cache": "bp_hanter_dro_violon.mp3",
+      "page": "https://www.partitions.bzh/partition/953_Hanter_Dro",
+      "author": "Arrangement : Sonerien Lanhouarne (mise en page : Michel Côme) — enregistrement publié avec la partition sur Breizh Partitions",
+      "licence": "Creative Commons BY-SA, d’après la page du morceau sur Breizh Partitions",
+      "by": "Sonerien Lanhouarne (arrangement) · Breizh Partitions",
+      "lic": "CC BY-SA",
+      "dur": 200, "fade_in": 0.6, "fade_out": 4.0
+    },
+    "tri-martolod": {
+      "title": "Tri Martolod",
+      "sub": "Low whistle · Breizh Partitions",
+      "source": "https://www.celticscores.com/file/1908_Tri_Martolod.mp3",
+      "cache": "bp_tri_martolod_whistle.mp3",
+      "page": "https://www.partitions.bzh/partition/860_Tri_Martolod",
+      "author": "Chant traditionnel breton (vers 1800) — partition (mise en page : David@Roazhon) et enregistrement publiés sur Breizh Partitions",
+      "licence": "Creative Commons BY-SA, d’après la page du morceau sur Breizh Partitions",
+      "by": "Chant traditionnel · enregistrement publié sur Breizh Partitions",
+      "lic": "CC BY-SA",
+      "fade_in": 0.3, "fade_out": 2.2
+    }
+  }
+}

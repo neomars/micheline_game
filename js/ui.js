@@ -65,7 +65,7 @@
     $('#screen-hub').classList.toggle('active', name === 'hub');
     $('#screen-levels').classList.toggle('active', name === 'levels');
     $('#hud').hidden = name !== 'play';
-    ['pause', 'result', 'howto', 'carnet'].forEach((m) => $('#screen-' + m).classList.remove('active'));
+    ['pause', 'result', 'howto', 'carnet', 'credits'].forEach((m) => $('#screen-' + m).classList.remove('active'));
     $('#banner').hidden = true;
     $('#toast').hidden = true;
     toastQueue = [];
@@ -112,6 +112,7 @@
   /** touche Retour de la télécommande ; vrai si elle a servi à quelque chose */
   function back() {
     if ($('#screen-carnet').classList.contains('active')) { MG.audio.ui(); closeModal('carnet'); return true; }
+    if ($('#screen-credits').classList.contains('active')) { MG.audio.ui(); closeModal('credits'); return true; }
     if ($('#screen-howto').classList.contains('active')) { MG.audio.ui(); closeModal('howto'); return true; }
     if ($('#screen-pause').classList.contains('active')) { MG.audio.ui(); resume(); return true; }
     if ($('#screen-result').classList.contains('active')) { MG.audio.ui(); go('levels'); return true; }
@@ -366,6 +367,20 @@
     tuneT = setTimeout(() => { tag.classList.add('out'); tuneT = setTimeout(() => { tag.hidden = true; }, 600); }, 5200);
   }
   MG.bus.on('tune', showTune);
+  /* crédits des pistes enregistrées (la licence CC BY-SA demande de nommer les auteurs et la licence) */
+  function renderCredits() {
+    const ul = $('#credits-list');
+    ul.innerHTML = '';
+    const files = (MG.tracks && MG.tracks.files) || {};
+    Object.keys(files).forEach((id) => {
+      const f = files[id], li = document.createElement('li');
+      li.className = 'credit'; li.tabIndex = 0; li.setAttribute('data-nav', '');
+      const b = document.createElement('b'), who = document.createElement('span'), lic = document.createElement('small');
+      b.textContent = f.title; who.textContent = f.by; lic.textContent = f.lic;
+      li.append(b, who, lic);
+      ul.appendChild(li);
+    });
+  }
   function renderCarnet() {
     const grid = $('#carnet-grid');
     grid.innerHTML = '';
@@ -514,8 +529,8 @@
 
     // sons : le premier geste débloque l'audio
     const unlock = () => MG.audio.unlock();
-    document.addEventListener('pointerdown', unlock, true);
-    document.addEventListener('keydown', unlock, true);
+    // (sur un téléphone, seul le relâchement du doigt compte comme geste pour lancer une piste : on écoute aussi pointerup/touchend/click)
+    ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach((t) => document.addEventListener(t, unlock, true));
 
     // boutons « son »
     const syncMute = () => $$('.sound-toggle').forEach((b) => b.classList.toggle('muted', MG.audio.isMuted()));
@@ -530,6 +545,11 @@
     $('#btn-howto').addEventListener('click', () => { MG.audio.ui(); openModal('howto'); paintHowto(); });
     $('#btn-howto-ok').addEventListener('click', () => { MG.audio.ui(); closeModal('howto'); });
     $('#btn-carnet').addEventListener('click', () => { MG.audio.ui(); openModal('carnet'); renderCarnet(); });
+    // « La musique » : n'apparaît que s'il y a des pistes enregistrées à créditer
+    const hasTracks = !!(MG.tracks && Object.keys(MG.tracks.files).length);
+    $('#btn-credits').hidden = !hasTracks;
+    $('#btn-credits').addEventListener('click', () => { MG.audio.ui(); openModal('credits'); renderCredits(); });
+    $('#btn-credits-close').addEventListener('click', () => { MG.audio.ui(); closeModal('credits'); });
     $('#btn-carnet-close').addEventListener('click', () => { MG.audio.ui(); closeModal('carnet'); });
     $('#btn-unlock').addEventListener('click', () => {
       progress.unlockAll = !progress.unlockAll;

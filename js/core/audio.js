@@ -1,4 +1,5 @@
-/* Micheline — sons et musique synthétisés (aucun fichier audio). Tout démarre au premier geste. */
+/* Micheline — bruitages synthétisés (aucun fichier audio) et musique : de vraies pistes enregistrées (recorded.js, tracks.js),
+   avec la cornemuse synthétisée en secours quand une liste n'a pas de piste lisible. Tout démarre au premier geste. */
 (function () {
   'use strict';
   const MG = window.MG;
@@ -76,15 +77,16 @@
   const A = (MG.audio = {
     unlock() {
       const c = ensure();
-      if (!c) return;
-      if (c.state === 'suspended') c.resume().catch(() => {});
+      if (c && c.state === 'suspended') c.resume().catch(() => {});
       if (!unlocked) { unlocked = true; if (wantMusic) startMusic(); }
+      else if (MG.recorded) MG.recorded.retry();        // le navigateur avait refusé de lancer la piste : ce geste la débloque
     },
     isMuted: () => muted,
     setMuted(b) {
       muted = !!b;
       MG.store.set('muted', muted);
       if (master) master.gain.setTargetAtTime(muted ? 0 : 0.85, ctx.currentTime, 0.03);
+      if (MG.recorded) MG.recorded.setMuted(muted);
       MG.bus.emit('mute', muted);
     },
     toggleMute() { A.setMuted(!muted); return muted; },
@@ -142,15 +144,19 @@
     /** lance la liste de lecture d'un écran ('menu', 'bronze', 'silver', 'gold') ; ne la relance pas si elle joue déjà */
     musicStart(id) {
       wantMusic = true;
-      const key = MG.tunes && MG.tunes.lists[id] ? id : 'menu';
+      const key = (MG.tunes && MG.tunes.lists[id]) || (MG.tracks && MG.tracks.lists[id]) ? id : 'menu';
       const changed = key !== listId;
       listId = key;
       if (!unlocked) return;
-      if (!bag) startMusic(); else if (changed) restartList();
+      if (recOn(key)) startMusic();                      // vraies pistes (le changement de liste se fait dans recorded.js)
+      else if (!bag) startMusic(); else if (changed) restartList();
     },
-    musicStop() { wantMusic = false; stopMusic(); },
-    isMusicOn: () => !!bag,
+    musicStop() { wantMusic = false; stopMusic(); if (MG.recorded) MG.recorded.stop(); },
+    isMusicOn: () => !!bag || !!(MG.recorded && MG.recorded.isOn()),
   });
+  const recOn = (key) => !!(MG.recorded && MG.recorded.usable(key));
+  // aucune piste lisible pour cette liste (fichier absent, format refusé…) : la cornemuse synthétisée prend le relais
+  if (MG.recorded) MG.recorded.onDead = () => { if (wantMusic && unlocked) startMusic(); };
 
   /* ---------- musique : airs de cornemuse synthétisés ----------
      Le chalumeau (une anche double) joue la mélodie sans jamais s'arrêter ni changer de volume, comme sur une vraie cornemuse :
@@ -348,7 +354,19 @@
     return last === undefined ? 0 : (last + 1) % n;      // au retour sur un écran, on change d'air
   }
 
+  /** démarre la musique de la liste courante : de vraies pistes si le navigateur sait les lire, sinon la cornemuse synthétisée */
   function startMusic() {
+    if (recOn(listId)) {
+      if (bag) stopMusic();                       // une liste synthétisée jouait encore : on la coupe
+      MG.recorded.setMuted(muted);
+      MG.recorded.start(listId);
+      return;
+    }
+    if (MG.recorded) MG.recorded.stop();
+    startSynth();
+  }
+
+  function startSynth() {
     if (!ensure() || bag || !MG.tunes) return;
     buildBag();
     seq.epoch++;
