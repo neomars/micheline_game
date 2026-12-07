@@ -52,7 +52,7 @@ Le jeu est une page web statique : aucun serveur, aucune compilation. Il s’ada
 - Les touches Retour (`Échap`, `Retour arrière`, `BrowserBack`, code Android 4), Sélection (`Entrée`, code 23) et Lecture/Pause sont reconnues.
 - Non testé sur un vrai téléviseur : le plus simple est de l’ouvrir dans le navigateur Silk, ou de l’emballer dans une application WebView.
 
-## La musique : les grands airs de cornemuse
+## La musique : cornemuse, danses de bagad et airs d’Écosse
 
 Toute la musique est **jouée à la cornemuse**, synthétisée en direct par le navigateur (aucun fichier audio). Le son imite une cornemuse écossaise (*Great Highland Bagpipe*, comme dans les bagadoù) :
 
@@ -61,18 +61,32 @@ Toute la musique est **jouée à la cornemuse**, synthétisée en direct par le 
 - dans les niveaux, une **grosse caisse et une caisse claire** de bagad qui marquent la mesure (de plus en plus présentes, avec des roulements en or) ;
 - une petite réverbération de salle.
 
-Chaque écran a sa liste d'airs, jouée en boucle ; au retour sur un écran, on passe à l'air suivant de la liste. Le titre de l'air s'affiche un instant en bas de l'écran (« ♪ Tri Martolod »).
+Il y a **onze airs**, dans des mesures différentes : 3/4 (*Hanter Dro*), 2/4 (*An Dro*, gavotte), 4/4, 6/8 (marches à la cornemuse). Chaque écran a sa liste d'airs, jouée en boucle ; au retour sur un écran, on passe à l'air suivant de la liste. Le titre de l'air s'affiche un instant en bas de l'écran (« ♪ An Dro · Danse bretonne »).
 
 | Écran | Airs | Percussions |
 |---|---|---|
-| Accueil et choix du niveau | *Bro Gozh ma Zadoù* (hymne breton), *Amazing Grace* | aucune |
-| Bronze · Cancale | *Tri Martolod*, *Auld Lang Syne* | légères |
-| Argent · Saint-Malo | *Scotland the Brave*, *Marche des soldats de Robert Bruce* | marquées |
-| Or · Mont-Saint-Michel | *A Hundred Pipers* (à 6/8), *Tri Martolod* en accéléré | avec roulements |
+| Accueil et choix du niveau | *Bro Gozh ma Zadoù* (hymne breton), *Amazing Grace*, *Tri Martolod* (chant breton popularisé par Alan Stivell) | aucune |
+| Bronze · Cancale | *An Dro* et *Hanter Dro* (danses bretonnes), *Auld Lang Syne* | légères |
+| Argent · Saint-Malo | *Scotland the Brave* (hymne écossais officieux), *Gavotte des Montagnes* (danse bretonne), *Scots Wha Hae* (l'ancien hymne écossais) | marquées |
+| Or · Mont-Saint-Michel | *A Hundred Pipers* et *Brian Boru’s March* (à 6/8), *Tri Martolod* et *An Dro* en accéléré | avec roulements |
 
-**Changer ou ajouter un air** : tout est dans `js/core/tunes.js`. Un air est une chaîne de notes (`G A B c d e f g a`, `c` = do dièse, `f` = fa dièse), avec leur durée en croches (`A2` = une noire), les notes d'agrément entre accolades (`{gde}d` = un doublé sur le ré) et des barres de mesure `|` (qui servent à placer les percussions). Un bloc de `songs` donne le titre, la mesure (`meter`) et le tempo (`bpm`) ; un bloc de `lists` dit quels airs jouer sur chaque écran, et à quel tempo.
+### Alan Stivell et l'hymne écossais : ce qui est dans le jeu, et ce qui n'y est pas
 
-Les mélodies sont des **airs traditionnels**. Leur mise en notes pour cornemuse s'appuie sur les partitions de [Breizh Partitions](https://www.celticscores.com) (site sous licence Creative Commons BY-NC-SA 3.0, sauf mention contraire sur la partition, donc à réutiliser à des fins non commerciales : *Bro Gozh ma Zadoù* — arrangement Souffle Celtic Icaunais, *Amazing Grace* — arrangement Dave Palladino, *Auld Lang Syne*, *Scotland the Brave*, *A Hundred Pipers*, *Marche des soldats de Robert Bruce* — Léonce Chomel, arrangement Renaud Olgiati) et sur la transcription de *Tri Martolod* de [The Session](https://thesession.org) (Paddy de Brún), transposée sur l'échelle du chalumeau, avec des ornements ajoutés par le code.
+Le jeu ne joue que des **mélodies traditionnelles**, que chacun a le droit de jouer.
+
+- *Tri Martolod* (chant breton) et *Brian Boru’s March* (marche irlandaise, morceau-titre de l'album *Brian Boru* d'Alan Stivell, 1995) sont des airs qu'Alan Stivell a rendus célèbres : c'est leur mélodie traditionnelle qui est jouée, pas ses arrangements.
+- Les compositions et les arrangements d'Alan Stivell (la *Suite sudarmoricaine*, *Pop Plinn*…) sont protégés par le droit d'auteur : ils ne sont **pas** dans le jeu.
+- L'Écosse n'a pas d'hymne national officiel. Celui que chantent les équipes de sport, *Flower of Scotland* (Roy Williamson, mort en 1990), est lui aussi encore protégé : il n'est **pas** dans le jeu non plus. À sa place : *Scotland the Brave*, l'hymne officieux de la cornemuse, et *Scots Wha Hae*, l'ancien hymne écossais (en marche lente de bagad).
+
+Pour ajouter un air dont on détient les droits (ou qui est tombé dans le domaine public), il suffit de l'écrire dans `js/core/tunes.js`.
+
+**Changer ou ajouter un air** : tout est dans `js/core/tunes.js`. Un air est une chaîne de notes (`G A B c d e f g a`, `c` = do dièse, `f` = fa dièse), avec leur durée en croches (`A2` = une noire), les notes d'agrément entre accolades (`{gde}d` = un doublé sur le ré) et des barres de mesure `|` (qui servent à placer les percussions). Un bloc de `songs` donne le titre, le sous-titre, la mesure (`meter`) et le tempo (`bpm`) ; un bloc de `lists` dit quels airs jouer sur chaque écran, et à quel tempo.
+
+**Sources des partitions.** Les mélodies sont traditionnelles ; leur mise en notes pour cornemuse s'appuie sur :
+
+- les partitions de [Breizh Partitions](https://www.celticscores.com), site sous licence Creative Commons BY-NC-SA 3.0 sauf mention contraire sur la partition, donc à réutiliser à des fins non commerciales : *Bro Gozh ma Zadoù*, *Hanter Dro* et *An Dro* — Souffle Celtic Icaunais ; *Amazing Grace* — Dave Palladino ; *Auld Lang Syne*, *Scotland the Brave*, *A Hundred Pipers* ; *Scots Wha Hae* (« Marche des soldats de Robert Bruce ») — Léonce Chomel, arrangement Renaud Olgiati (CC BY-SA). Les partitions de *Hanter Dro* et d'*An Dro* portent la mention « licence inconnue » sur le site : à remplacer avant tout usage commercial ;
+- les transcriptions de [The Session](https://thesession.org) : *Tri Martolod* (Paddy de Brún), *Gavotte des Montagnes* (Damien Rogeau) et *Brian Boru’s March* (JeffK627), transposées sur l'échelle du chalumeau, avec des ornements ajoutés par le code.
+
 
 ## Lancer le jeu
 
