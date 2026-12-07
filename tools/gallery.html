@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Galerie d'art — Micheline</title>
+<style>
+  body { margin: 0; background: #f2e8d2; font: 14px system-ui, sans-serif; color: #3a2216; }
+  h2 { margin: 12px 16px 4px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 16px; }
+  .cell { background: #fff7e6; border: 2px solid #3a2216; border-radius: 10px; padding: 6px; text-align: center; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<h2>Produits</h2><div class="row" id="products"></div>
+<h2>Coiffes · mascotte · icônes</h2><div class="row" id="ui"></div>
+<h2>Décors</h2><div class="row" id="scenes"></div>
+<script src="../js/core/util.js"></script>
+<script src="../js/art/draw.js"></script>
+<script src="../js/art/products.js"></script>
+<script src="../js/art/ui-art.js"></script>
+<script src="../js/art/scenes.js"></script>
+<script>
+(function () {
+  const MG = window.MG, D = MG.draw;
+  const SZ = 190;
+  function cell(parent, label, w, h, fn) {
+    const d = document.createElement('div'); d.className = 'cell';
+    const c = document.createElement('canvas');
+    D.paintInto(c, w, h, fn);
+    d.appendChild(c);
+    const l = document.createElement('div'); l.textContent = label; d.appendChild(l);
+    parent.appendChild(d);
+  }
+  MG.products.all.forEach((p) => {
+    cell(document.getElementById('products'), p.id, SZ, SZ, (ctx, w, h) => {
+      ctx.fillStyle = '#9ad7ea'; ctx.fillRect(0, 0, w, h);
+      ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.45, 0, 6.3); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.translate(w / 2, h / 2); ctx.scale(w / 2 / 108, w / 2 / 108);
+      p.draw(ctx);
+    });
+  });
+  const ui = document.getElementById('ui');
+  ['bronze', 'silver', 'gold', 'lace', 'ghost'].forEach((t) => cell(ui, t, 130, 230, (ctx, w, h) => {
+    ctx.fillStyle = '#b8e3ef'; ctx.fillRect(0, 0, w, h);
+    MG.art.coiffe(ctx, w / 2, h - 14, 200, t, { t: 1 });
+  }));
+  ['happy', 'wow', 'ouch', 'sad', 'wink', 'normal'].forEach((m) => cell(ui, m, 170, 210, (ctx, w, h) => {
+    ctx.fillStyle = '#ffe9b8'; ctx.fillRect(0, 0, w, h);
+    MG.art.micheline(ctx, w / 2, h - 6, 200, m, { t: 0 });
+  }));
+  cell(ui, 'étoiles / cadenas / vies', 220, 120, (ctx, w, h) => {
+    ctx.fillStyle = '#ffe9b8'; ctx.fillRect(0, 0, w, h);
+    MG.art.star(ctx, 30, 30, 22, true); MG.art.star(ctx, 80, 30, 22, false);
+    MG.art.lock(ctx, 140, 20, 50);
+    MG.art.coiffe(ctx, 190, 55, 50, 'lace');
+    MG.art.slicedPair(ctx, 'fraise', 70, 85, 54, -0.8, 6);
+    MG.art.slicedPair(ctx, 'pomme', 150, 85, 50, 0.5, 6);
+  });
+  const sc = document.getElementById('scenes');
+  ['port', 'phare', 'fest'].forEach((id) => {
+    const W = 520, H = 292;
+    const s = MG.scenes.make(id, W, H, 2);
+    cell(sc, id, W, H, (ctx) => s.draw(ctx, 1.3));
+  });
+  document.body.dataset.ready = '1';
+})();
+</script>
+</body>
+</html>
