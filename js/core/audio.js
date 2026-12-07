@@ -125,6 +125,7 @@
     tick() { tone({ type: 'square', f0: 520, dur: 0.07, vol: 0.07 }); },
     go() { tone({ type: 'square', f0: 784, dur: 0.18, vol: 0.09 }); tone({ type: 'triangle', f0: 1175, dur: 0.22, vol: 0.12, at: 0.06 }); },
     ui() { tone({ type: 'square', f0: 640, f1: 420, dur: 0.05, vol: 0.07 }); },
+    nav() { tone({ type: 'sine', f0: 920, f1: 780, dur: 0.045, vol: 0.06 }); },
     star(i) { tone({ type: 'triangle', f0: 659 * Math.pow(2, ((i || 0) * 4) / 12), dur: 0.3, vol: 0.18 }); tone({ type: 'sine', f0: 1318 * Math.pow(2, ((i || 0) * 4) / 12), dur: 0.2, vol: 0.06, at: 0.02 }); },
     win() {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone({ type: 'square', f0: f, dur: 0.22, vol: 0.07, at: i * 0.12 }));

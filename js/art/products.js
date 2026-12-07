@@ -666,6 +666,91 @@
     ctx.restore();
   }
 
+
+  /* ================= MOULE DE BOUCHOT ================= */
+  function moule(ctx) {
+    ctx.save();
+    ctx.rotate(-0.42);
+    ctx.translate(4, 4);
+    const shell = (k) => {
+      ctx.beginPath();
+      ctx.moveTo(-90 * k, 38 * k);
+      ctx.bezierCurveTo(-62 * k, -22 * k, -10 * k, -68 * k, 52 * k, -64 * k);
+      ctx.bezierCurveTo(100 * k, -60 * k, 106 * k, 8 * k, 72 * k, 44 * k);
+      ctx.bezierCurveTo(32 * k, 80 * k, -52 * k, 76 * k, -90 * k, 38 * k);
+      ctx.closePath();
+    };
+    shell(1);
+    D.fillStroke(ctx, D.lin(ctx, -80, -50, 80, 70, [[0, '#4a62b8'], [0.45, '#25356f'], [1, '#141f48']]), 8);
+    ctx.save();
+    shell(1);
+    ctx.clip();
+    for (const k of [0.86, 0.72, 0.58]) {                 // stries de croissance
+      ctx.save();
+      ctx.translate(-90, 38);
+      ctx.scale(k, k);
+      ctx.translate(90, -38);
+      shell(1);
+      ctx.restore();
+      D.stroke(ctx, 2.8, 'rgba(160,180,255,0.34)');
+    }
+    ctx.restore();
+    // coquille entrouverte : la chair orangée
+    ctx.beginPath();
+    ctx.moveTo(-36, -2);
+    ctx.bezierCurveTo(-8, -42, 46, -54, 78, -30);
+    ctx.bezierCurveTo(62, -8, 8, 10, -36, -2);
+    ctx.closePath();
+    D.fillStroke(ctx, D.lin(ctx, 0, -50, 0, 10, [[0, '#ffc86a'], [1, '#ff8d2e']]), 5);
+    ctx.beginPath();
+    ctx.moveTo(-20, -8); ctx.bezierCurveTo(6, -30, 34, -36, 58, -26);
+    D.stroke(ctx, 2.6, 'rgba(255,255,255,0.6)');
+    D.shine(ctx, -40, 30, 26, 5, -0.55, 0.45);
+    D.shine(ctx, 36, -52, 12, 4, -0.3, 0.5);
+    ctx.restore();
+  }
+
+  /* ================= OMELETTE DE LA MÈRE POULARD ================= */
+  function omelette(ctx) {
+    ctx.save();
+    ctx.translate(-10, 4);
+    // manche de la poêle en cuivre
+    D.roundRect(ctx, 54, -11, 56, 22, 10);
+    D.fillStroke(ctx, D.lin(ctx, 0, -11, 0, 11, [[0, '#4a3a34'], [1, '#2a201e']]), 6.5);
+    D.circle(ctx, 98, 0, 3.2);
+    ctx.fillStyle = '#cfa56b'; ctx.fill();
+    // poêle
+    D.circle(ctx, 0, 0, 74);
+    D.fillStroke(ctx, D.lin(ctx, -60, -60, 60, 60, [[0, '#f0a35e'], [0.5, '#c8702c'], [1, '#8f4a1c']]), 8);
+    D.circle(ctx, 0, 0, 58);
+    D.fillStroke(ctx, D.rad(ctx, -14, -16, 4, 0, 0, 64, [[0, '#6d3d1c'], [1, '#43230f']]), 4);
+    // omelette dorée, pliée en deux
+    ctx.beginPath();
+    ctx.moveTo(-52, 16);
+    ctx.bezierCurveTo(-54, -34, -8, -52, 28, -34);
+    ctx.bezierCurveTo(58, -18, 54, 26, 20, 38);
+    ctx.bezierCurveTo(-8, 48, -42, 42, -52, 16);
+    ctx.closePath();
+    D.fillStroke(ctx, D.rad(ctx, -14, -20, 4, -4, 0, 74, [[0, '#fff0a0'], [0.5, '#ffd24a'], [1, '#e9962a']]), 6.5);
+    ctx.save();
+    ctx.clip();
+    ctx.beginPath();                                       // pli central
+    ctx.moveTo(-50, 12); ctx.bezierCurveTo(-18, -14, 20, -18, 54, -4);
+    D.stroke(ctx, 3.6, 'rgba(176,100,20,0.7)');
+    ctx.fillStyle = 'rgba(170,92,20,0.55)';                 // dorures
+    for (const q of [[-30, 22, 5], [-8, 28, 4], [20, 20, 6], [34, 4, 4], [-18, -22, 4], [10, -26, 3.4]]) { D.circle(ctx, q[0], q[1], q[2]); ctx.fill(); }
+    ctx.restore();
+    // brins de persil
+    ctx.fillStyle = '#4bb23d';
+    for (const q of [[-6, -6, 0.5], [18, 10, -0.7], [-30, 4, 1.1], [30, -14, 0.2]]) {
+      ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(q[2]);
+      D.roundRect(ctx, -6, -2.2, 12, 4.4, 2.2); ctx.fill();
+      ctx.restore();
+    }
+    D.shine(ctx, -22, -26, 16, 5, -0.5, 0.75);
+    ctx.restore();
+  }
+
   /* ================= REGISTRE ================= */
   const L = [
     { id: 'chou', name: 'Chou-fleur', origin: 'Roscoff et Saint-Pol-de-Léon : la « Ceinture dorée » bretonne.', pts: 1, juice: '#fff1c4', flesh: '#fffbe8', snd: 'soft', hit: 0.96, draw: chou },
@@ -680,6 +765,8 @@
     { id: 'sardine', name: 'Sardine', origin: 'Douarnenez, Concarneau, Quiberon : les conserveries ont fait sa gloire.', pts: 1, juice: '#b2d0e2', flesh: '#ffc2b4', snd: 'wet', hit: 1.0, draw: sardine },
     { id: 'tourteau', name: 'Tourteau', origin: 'Le crabe des côtes bretonnes, pêché au casier.', pts: 2, juice: '#ff7b5c', flesh: '#fff1dc', snd: 'crisp', hit: 1.02, draw: tourteau },
     { id: 'coquille', name: 'Coquille Saint-Jacques', origin: 'Baie de Saint-Brieuc : pêche réglementée d’octobre à mai.', pts: 2, juice: '#f8dcc8', flesh: '#fff4ea', snd: 'wet', hit: 1.0, draw: coquille },
+    { id: 'moule', name: 'Moule de bouchot', origin: 'Baie du Mont-Saint-Michel : élevées sur des pieux de bois, elles ont leur AOP.', pts: 1, juice: '#ffa24a', flesh: '#ffd9a0', snd: 'wet', hit: 1.0, draw: moule },
+    { id: 'omelette', name: 'Omelette de la Mère Poulard', origin: 'Mont-Saint-Michel : battue au fouet et cuite dans une poêle en cuivre.', pts: 2, juice: '#ffd23a', flesh: '#fff0a0', snd: 'soft', hit: 1.02, draw: omelette },
   ];
   L.forEach((p) => { p.kind = 'product'; });
 

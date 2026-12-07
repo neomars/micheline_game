@@ -115,7 +115,7 @@
     ctx.translate(x, y);
     D.star(ctx, 0, 0, r, r * 0.46, 5, -Math.PI / 2);
     if (on) D.fillStroke(ctx, D.lin(ctx, 0, -r, 0, r, [[0, '#fff2a0'], [1, '#ffb800']]), r * 0.2);
-    else D.fillStroke(ctx, 'rgba(58,34,22,0.22)', r * 0.16, 'rgba(58,34,22,0.55)');
+    else D.fillStroke(ctx, 'rgba(20,41,90,0.16)', r * 0.16, 'rgba(20,41,90,0.5)');
     if (on) D.shine(ctx, -r * 0.22, -r * 0.3, r * 0.14, r * 0.07, -0.6, 0.8);
     ctx.restore();
   };
@@ -157,19 +157,32 @@
     ctx.lineTo(44, -58);
     ctx.quadraticCurveTo(82, -46, 84, 0);
     ctx.closePath();
-    D.fillStroke(ctx, D.lin(ctx, -84, 0, 84, 0, [[0, '#1a2f5e'], [0.5, '#2c4c92'], [1, '#1a2f5e']]), 6.5);
+    D.fillStroke(ctx, D.lin(ctx, -84, 0, 84, 0, [[0, '#14295a'], [0.5, '#2457b3'], [1, '#14295a']]), 6.5);
+    // gilet rouge de part et d'autre du tablier, brodé de jaune
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sx * 25, -53); ctx.lineTo(sx * 46, -56); ctx.quadraticCurveTo(sx * 56, -30, sx * 52, -3); ctx.lineTo(sx * 31, -3); ctx.closePath();
+      D.fillStroke(ctx, D.lin(ctx, 0, -56, 0, 0, [[0, '#f0624f'], [1, '#c92f22']]), 4.5);
+      ctx.fillStyle = '#ffc928';
+      for (let i = 0; i < 4; i++) { D.circle(ctx, sx * (36 + i * 0.8), -44 + i * 10, 2.6); ctx.fill(); }
+    }
+    // galon jaune au bas de la robe
+    ctx.beginPath(); ctx.moveTo(-83, -10); ctx.quadraticCurveTo(0, -4, 83, -10);
+    D.stroke(ctx, 3, '#ffc928');
     // tablier
     ctx.beginPath();
     ctx.moveTo(-30, 0); ctx.lineTo(-24, -52); ctx.lineTo(24, -52); ctx.lineTo(30, 0);
     ctx.closePath();
     D.fillStroke(ctx, '#fff8e8', 5);
+    ctx.fillStyle = '#e23b2e';
+    for (let i = -2; i <= 2; i++) { D.circle(ctx, i * 9, -14 - Math.abs(i) * 1.5, 2.8); ctx.fill(); }
     // cou
     D.roundRect(ctx, -15, -76, 30, 24, 8);
     D.fillStroke(ctx, '#f2b98a', 5.5);
     // col de dentelle
     D.ellipse(ctx, 0, -58, 42, 13);
     D.fillStroke(ctx, '#ffffff', 5);
-    ctx.fillStyle = 'rgba(58,34,22,0.35)';
+    ctx.fillStyle = 'rgba(20,41,90,0.4)';
     for (let i = -3; i <= 3; i++) { D.circle(ctx, i * 10, -52 + Math.abs(i) * -0.6, 2); ctx.fill(); }
 
     // mèches grises + oreilles
@@ -229,10 +242,10 @@
     for (const sx of [-1, 1]) {
       D.circle(ctx, sx * 20, -112, 18);
       ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill();
-      D.stroke(ctx, 3.6, '#7a5230');
+      D.stroke(ctx, 3.8, '#2a3f78');
     }
     ctx.beginPath(); ctx.moveTo(-3, -113); ctx.quadraticCurveTo(0, -117, 3, -113);
-    D.stroke(ctx, 3.4, '#7a5230');
+    D.stroke(ctx, 3.4, '#2a3f78');
     ctx.globalAlpha = 1;
     // sourcils
     const brow = (sx, dy, tilt) => {

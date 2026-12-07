@@ -1,15 +1,23 @@
-/* Tranch'Breizh — le moteur du jeu de coupe.
-   Lancers paraboliques, lame tactile, moitiés tranchées, éclaboussures, combos, vies, bonus. */
+/* Tranch'Breizh — le moteur du jeu de coupe, pensé pour la télécommande.
+   L'écran est partagé en 4 zones (haut, droite, bas, gauche) par les deux diagonales.
+   Quand des produits sont dans une zone, on appuie sur la flèche correspondante : tout ce qui s'y trouve est tranché.
+   Appuyer sur une flèche quand la zone est vide fait « chou blanc » : les touches se bloquent un court instant. */
 (function () {
   'use strict';
   const MG = window.MG;
   const U = MG.util, D = MG.draw, TAU = U.TAU, INK = D.INK;
   const P = MG.products;
   const FONT = "'Lilita One','Arial Rounded MT Bold','Trebuchet MS',system-ui,sans-serif";
-  const TRAIL_LIFE = 0.24;
   const POWER_SECONDS = 6;
-  const clock = () => (window.performance ? performance.now() : Date.now()) / 1000;
   const sfx = (name, a, b) => { const au = MG.audio; if (au && au[name]) au[name](a, b); };
+
+  /* zones, dans le sens des aiguilles d'une montre */
+  const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3;
+  const DIRV = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const ENTRIES = ['down', 'left', 'right', 'up'];
+  const GRACE = 0.15;      // secondes de tolérance après qu'un produit a quitté une zone
+  const COMBO_GAP = 0.6;   // un enchaînement continue si on tranche à nouveau dans ce délai
+  const TINT = { gold: '255,214,92', red: '255,72,58', white: '255,255,255' };
 
   /* ---------- caches graphiques ---------- */
   const glowCache = {};
@@ -54,13 +62,13 @@
       this.ctx = canvas.getContext('2d', { alpha: false });
       this.hooks = hooks || {};
       this.W = 0; this.H = 0; this.dpr = 1; this.R = 50;
-      this.sceneId = 'port';
+      this.hudBottom = 0;
+      this.sceneId = 'cancale';
       this.scene = null;
       this.sceneT = 0;
       this.mode = 'attract';
       this.paused = false;
       this.level = null;
-      this.trails = [];
       this.reset();
       this._bind();
       this.resize(true);
@@ -75,9 +83,13 @@
     reset() {
       this.items = []; this.halves = []; this.parts = []; this.decals = []; this.texts = []; this.queue = [];
       this.time = 0; this.real = 0; this.timeScale = 1;
-      this.score = 0; this.lives = 3; this.sliced = 0; this.missed = 0; this.bestCombo = 0; this.hazardHits = 0;
+      this.score = 0; this.lives = 3; this.sliced = 0; this.missed = 0; this.bestCombo = 0; this.hazardHits = 0; this.whiffs = 0;
       this.waveT = 1.0; this.slowT = 0; this.frenzyT = 0; this.frenzyAcc = 0; this.specialCd = 8;
       this.shake = 0; this.flash = 0; this.countdown = 0; this.endT = 0; this.endSent = false;
+      this.lockT = 0;
+      this.combo = { n: 0, t: 0, x: 0, y: 0 };
+      this.pads = [0, 1, 2, 3].map(() => ({ act: 0, haz: 0, press: 0, bad: 0, wedge: 0 }));
+      this.zoneInfo = [0, 1, 2, 3].map(() => ({ n: 0, haz: 0 }));
       this.result = null;
     }
 
@@ -102,7 +114,7 @@
       this.reset();
       this.mode = 'attract';
       this.paused = false;
-      this.setScene(sceneId || 'port');
+      this.setScene(sceneId || 'cancale');
     }
 
     /** lance un niveau */
@@ -113,11 +125,11 @@
       this.lives = level.lives;
       this.mode = 'ready';
       this.paused = false;
-      this.countdown = 1.9;
-      this.waveT = 0.7;
+      this.countdown = 2.2;
+      this.waveT = 0.9;
       this._emit('onScore', 0, level.target);
       this._emit('onLives', this.lives, level.lives, false);
-      this._emit('onBanner', 'Prêt ?', level.name, 1000);
+      this._emit('onBanner', 'Prêt ?', level.place, 1100);
       this._emit('onMood', 'normal', 600);
       sfx('tick');
     }
@@ -134,7 +146,7 @@
     }
 
     /* ------------------------------------------------------------------
-       Dimensions
+       Dimensions et zones
        ------------------------------------------------------------------ */
     resize(force) {
       const w = Math.max(200, window.innerWidth), h = Math.max(200, window.innerHeight);
@@ -146,7 +158,7 @@
       this.canvas.height = Math.round(h * dpr);
       this.canvas.style.width = w + 'px';
       this.canvas.style.height = h + 'px';
-      this.R = U.clamp(Math.min(w, h) * 0.085, 30, 62);
+      this.R = U.clamp(Math.min(w, h) * 0.085, 30, 78);
       if (this.R !== oR || dpr !== MG.sprites.dpr || !MG.sprites.map.chou) MG.sprites.build(this.R, dpr);
       this.scene = this._sceneFor(this.sceneId);
       if (ow && oh) {
@@ -155,105 +167,128 @@
         for (const hf of this.halves) { hf.x *= kx; hf.y *= ky; hf.vx *= kx; hf.vy *= ky; }
         this.parts.length = 0; this.decals.length = 0; this.halves.length = 0;
       }
+      this.layout();
+    }
+
+    /** position des quatre touches dessinées et dégradés de zone ; hudBottom = bas de l'interface en haut (px) */
+    layout(hudBottom) {
+      if (hudBottom != null) this.hudBottom = hudBottom;
+      const W = this.W, H = this.H;
+      const r = U.clamp(Math.min(W, H) * 0.058, 24, 70);
+      const mx = Math.max(10, W * 0.045), my = Math.max(10, H * 0.05);
+      const narrow = W < 640;
+      const topY = narrow ? Math.max(my + r, this.hudBottom + r * 0.55) : my + r;
+      this.pad = {
+        r,
+        pos: [
+          { x: W / 2, y: topY },
+          { x: W - mx - r, y: H / 2 },
+          { x: W / 2, y: H - my - r },
+          { x: mx + r, y: H / 2 },
+        ],
+      };
+      // dégradé « projecteur » depuis chaque touche, une version par teinte
+      const ctx = this.ctx, reach = Math.max(W, H) * 0.62;
+      this._grad = {};
+      for (const k of Object.keys(TINT)) {
+        this._grad[k] = this.pad.pos.map((p) => {
+          const g = ctx.createRadialGradient(p.x, p.y, r * 0.5, p.x, p.y, reach);
+          g.addColorStop(0, 'rgba(' + TINT[k] + ',1)');
+          g.addColorStop(1, 'rgba(' + TINT[k] + ',0)');
+          return g;
+        });
+      }
+    }
+
+    /** zone (0 haut, 1 droite, 2 bas, 3 gauche) d'un point : deux diagonales, quatre parts de même surface */
+    zoneAt(x, y) {
+      const u = (x - this.W / 2) / (this.W / 2), v = (y - this.H / 2) / (this.H / 2);
+      if (Math.abs(u) > Math.abs(v)) return u < 0 ? LEFT : RIGHT;
+      return v < 0 ? UP : DOWN;
+    }
+
+    _wedge(ctx, z) {
+      const W = this.W, H = this.H, cx = W / 2, cy = H / 2;
+      ctx.beginPath();
+      if (z === UP) { ctx.moveTo(0, 0); ctx.lineTo(W, 0); }
+      else if (z === RIGHT) { ctx.moveTo(W, 0); ctx.lineTo(W, H); }
+      else if (z === DOWN) { ctx.moveTo(W, H); ctx.lineTo(0, H); }
+      else { ctx.moveTo(0, H); ctx.lineTo(0, 0); }
+      ctx.lineTo(cx, cy);
+      ctx.closePath();
     }
 
     /* ------------------------------------------------------------------
-       Entrées : lame au doigt ou à la souris
+       Entrées : une touche = une zone (flèches de la télécommande, toucher ou clic)
        ------------------------------------------------------------------ */
     _bind() {
       const cv = this.canvas;
       cv.style.touchAction = 'none';
       cv.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignoré */ }
-        this._down(e);
+        const r = cv.getBoundingClientRect();
+        this.press(this.zoneAt(e.clientX - r.left, e.clientY - r.top), 'pointer');
       });
-      cv.addEventListener('pointermove', (e) => this._move(e));
-      const up = (e) => this._up(e);
-      cv.addEventListener('pointerup', up);
-      cv.addEventListener('pointercancel', up);
-      cv.addEventListener('lostpointercapture', up);
       cv.addEventListener('contextmenu', (e) => e.preventDefault());
     }
 
-    _pt(e) {
-      const r = this.canvas.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    /** un produit peut être tranché tant que son centre est à l'écran */
+    _sliceable(it) {
+      const m = it.r * 0.35;
+      return it.x > -m && it.x < this.W + m && it.y > -m && it.y < this.H + m;
     }
 
-    _down(e) {
-      sfx('unlock');
-      const p = this._pt(e);
-      const tr = {
-        id: e.pointerId, active: true, pts: [{ x: p.x, y: p.y, t: clock() }], last: p,
-        combo: { n: 0, t: 0, x: 0, y: 0 }, dist: 0, lastSwoosh: 0,
-      };
-      this.trails.push(tr);
+    /** dans la zone ? les produits qui viennent d'en sortir comptent encore un instant, les oursins jamais */
+    _inZone(it, z) {
+      if (it.zone === z) return true;
+      return it.kind !== 'hazard' && it.zPrev === z && this.real - it.zLeftAt <= GRACE;
     }
 
-    _move(e) {
-      let tr = null;
-      for (const t of this.trails) if (t.active && t.id === e.pointerId) { tr = t; break; }
-      if (!tr) return;
-      const evs = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
-      const list = evs && evs.length ? evs : [e];
-      for (const ev of list) this._addPoint(tr, ev);
-    }
-
-    _addPoint(tr, ev) {
-      const p = this._pt(ev);
-      const dx = p.x - tr.last.x, dy = p.y - tr.last.y;
-      const len = Math.hypot(dx, dy);
-      if (len < 2) return;
-      const now = clock();
-      const a = tr.last;
-      tr.last = p;
-      tr.pts.push({ x: p.x, y: p.y, t: now });
-      if (this.paused) return;
-      tr.dist += len;
-      if (tr.dist > 150 && now - tr.lastSwoosh > 0.16) {
-        tr.dist = 0; tr.lastSwoosh = now;
-        sfx('swoosh', len);
-      }
-      if (len >= 4) this._blade(tr, a.x, a.y, p.x, p.y);
-    }
-
-    _up(e) {
-      for (const t of this.trails) {
-        if (t.active && t.id === e.pointerId) t.active = false;
-      }
-    }
-
-    /** teste le segment de lame contre tous les objets en vol */
-    _blade(tr, x1, y1, x2, y2) {
-      if (this.mode === 'won' || this.mode === 'lost') return;
-      const cp = { x: 0, y: 0, t: 0 };
-      // du plus proche de x1 au plus éloigné pour un ordre de coupe naturel
+    /** appui sur la touche d'une zone ; renvoie vrai si quelque chose a été tranché */
+    press(z, src) {
+      if (!(z >= 0 && z <= 3) || this.paused || this.mode === 'attract') return false;
+      const st = this.pads[z];
+      st.press = 1;
+      if (this.mode !== 'play') return false;               // décompte ou fin de partie : la touche s'illumine, c'est tout
+      if (this.lockT > 0) { st.bad = 1; return false; }
       const hits = [];
-      for (const it of this.items) {
-        if (it.dead) continue;
-        const d = U.segDist(it.x, it.y, x1, y1, x2, y2, cp);
-        if (d <= it.r * 0.94) hits.push({ it, t: cp.t, x: cp.x, y: cp.y });
-      }
-      if (!hits.length) return;
-      hits.sort((a, b) => a.t - b.t);
-      for (const h of hits) this._slice(h.it, x1, y1, x2, y2, h, tr);
+      for (const it of this.items) if (!it.dead && this._sliceable(it) && this._inZone(it, z)) hits.push(it);
+      if (!hits.length) { this._whiff(z); return false; }
+      const dv = DIRV[z];
+      hits.sort((a, b) => (b.x * dv[0] + b.y * dv[1]) - (a.x * dv[0] + a.y * dv[1]));   // dans le sens de la lame
+      st.wedge = 1;
+      sfx('swoosh', 170);
+      let k = 0;
+      for (const it of hits) { this._cut(it, z, k); k++; }
       this.items = this.items.filter((i) => !i.dead);
+      return true;
+    }
+
+    /** chou blanc : la zone était vide */
+    _whiff(z) {
+      const st = this.pads[z];
+      st.bad = 1;
+      this.whiffs++;
+      this.combo.n = 0;
+      if (this.frenzyT > 0) return;                         // pendant le fest-noz, on a le droit de s'amuser
+      this.lockT = this.level && this.level.whiffLock != null ? this.level.whiffLock : 0.28;
+      sfx('miss');
     }
 
     /* ------------------------------------------------------------------
        Découpe
        ------------------------------------------------------------------ */
-    _slice(it, x1, y1, x2, y2, cp, tr) {
+    _cut(it, z, idx) {
       it.dead = true;
       const p = it.p, R = this.R, k = R / 50;
-      let tx = x2 - x1, ty = y2 - y1;
-      const L = Math.hypot(tx, ty) || 1;
-      tx /= L; ty /= L;
+      // la lame suit la flèche, avec un peu de fantaisie ; la coupe passe près du centre
+      const ang = Math.atan2(DIRV[z][1], DIRV[z][0]) + U.rand(-0.55, 0.55);
+      const tx = Math.cos(ang), ty = Math.sin(ang);
       const nx = -ty, ny = tx;
-      const d = U.clamp(nx * (cp.x - it.x) + ny * (cp.y - it.y), -it.r * 0.72, it.r * 0.72);
+      const d = U.rand(-0.24, 0.24) * it.r;
+      const cp = { x: it.x + nx * d, y: it.y + ny * d };
 
-      if (p.kind === 'hazard') { this._hitHazard(it, cp, tr); return; }
+      if (p.kind === 'hazard') { this._hitHazard(it); return; }
 
       // les deux moitiés
       for (const side of [1, -1]) {
@@ -271,32 +306,42 @@
       const n = 14 + ((Math.random() * 6) | 0);
       for (let i = 0; i < n; i++) {
         const side = i % 2 ? 1 : -1;
-        const ang = Math.atan2(ny * side, nx * side) + U.rand(-0.95, 0.95);
+        const a = Math.atan2(ny * side, nx * side) + U.rand(-0.95, 0.95);
         const sp = U.rand(150, 470) * k;
         this.parts.push({
-          type: 'drop', x: cp.x, y: cp.y, vx: Math.cos(ang) * sp + it.vx * 0.3, vy: Math.sin(ang) * sp + it.vy * 0.3 - 90 * k,
+          type: 'drop', x: cp.x, y: cp.y, vx: Math.cos(a) * sp + it.vx * 0.3, vy: Math.sin(a) * sp + it.vy * 0.3 - 90 * k,
           size: U.rand(3, 8) * k, color: p.juice, age: 0, life: U.rand(0.5, 1.0), gk: 0.85,
         });
       }
-      this.parts.push({ type: 'slash', x: cp.x - tx * R * 1.15, y: cp.y - ty * R * 1.15, x2: cp.x + tx * R * 1.15, y2: cp.y + ty * R * 1.15, age: 0, life: 0.16, size: R * 0.14 });
+      this.parts.push({ type: 'slash', x: cp.x - tx * R * 1.25, y: cp.y - ty * R * 1.25, x2: cp.x + tx * R * 1.25, y2: cp.y + ty * R * 1.25, age: 0, life: 0.2, size: R * 0.17 });
       this.decals.push({ x: cp.x, y: cp.y, r: R * U.rand(0.95, 1.35), color: p.juice, age: 0, life: 2.9, v: (Math.random() * 3) | 0, rot: U.rand(0, TAU) });
       if (this.decals.length > 26) this.decals.shift();
-      sfx('slice', p.snd);
+      if (idx < 3) sfx('slice', p.snd);
 
       this.sliced++;
-      tr.combo.n++;
-      tr.combo.t = clock();
-      tr.combo.x = cp.x; tr.combo.y = cp.y;
-
       if (this.mode === 'play') {
         const pts = p.pts * (this.frenzyT > 0 ? 2 : 1);
         this._addScore(pts, cp.x, cp.y - R * 0.5, pts >= 3 ? '#ff9a1f' : pts >= 2 ? '#ffd23a' : '#ffffff');
+        this._chain(cp.x, cp.y);
       }
       if (p.kind === 'power') this._power(p, cp);
       this._emit('onSlice', p, this.mode);
     }
 
-    _hitHazard(it, cp, tr) {
+    /** enchaînement : à partir de 3 produits tranchés coup sur coup, chaque nouveau produit rapporte un bonus */
+    _chain(x, y) {
+      const c = this.combo;
+      c.n++; c.t = this.real; c.x = x; c.y = y;
+      if (c.n < 3) return;
+      if (c.n > this.bestCombo) this.bestCombo = c.n;
+      this._text(x, y - this.R * 1.5, (c.n >= 5 ? 'Méga combo ×' : c.n === 4 ? 'Super combo ×' : 'Combo ×') + c.n, '#6fe3ff', 38 + Math.min(c.n, 6) * 3);
+      sfx('combo', c.n);
+      if (c.n === 3) this._emit('onMood', 'wink', 900);
+      this.shake = Math.max(this.shake, 0.14);
+      if (c.n <= 7) this._addScore(c.n === 3 ? 3 : 1, x, y - this.R * 0.5, '#6fe3ff');     // bonus plafonné : 7 points au plus par enchaînement
+    }
+
+    _hitHazard(it) {
       const R = this.R, k = R / 50;
       sfx('bomb');
       this.flash = 0.75;
@@ -311,7 +356,7 @@
       }
       this.parts.push({ type: 'ring', x: it.x, y: it.y, age: 0, life: 0.45, size: R * 2.6, color: '#ff5a4a' });
       this.decals.push({ x: it.x, y: it.y, r: R * 1.6, color: '#5a2d86', age: 0, life: 3.4, v: 1, rot: U.rand(0, TAU) });
-      tr.combo.n = 0;
+      this.combo.n = 0;
       if (this.mode === 'play') {
         this.hazardHits++;
         this._text(it.x, it.y - R, 'Aïe !', '#ff6a5a', 40);
@@ -326,26 +371,6 @@
       this._text(x, y, '+' + pts, color || '#fff', pts >= 3 ? 44 : 34);
       this._emit('onScore', this.score, this.level.target);
       if (this.score >= this.level.target) this._win();
-    }
-
-    _finishCombo(tr) {
-      const c = tr.combo;
-      const n = c.n;
-      c.n = 0;
-      if (n < 3) return;
-      if (this.mode === 'attract') {
-        this._text(c.x, c.y - this.R * 1.3, 'Combo ×' + n, '#6fe3ff', 36);
-        sfx('combo', n);
-        return;
-      }
-      if (this.mode !== 'play') return;
-      if (n > this.bestCombo) this.bestCombo = n;
-      const bonus = n * (this.frenzyT > 0 ? 2 : 1);
-      this._text(c.x, c.y - this.R * 1.5, (n >= 5 ? 'Méga combo ×' : n === 4 ? 'Super combo ×' : 'Combo ×') + n, '#6fe3ff', 40 + Math.min(n, 6) * 3);
-      sfx('combo', n);
-      this.shake = Math.max(this.shake, 0.18);
-      this._emit('onMood', 'wink', 900);
-      this._addScore(bonus, c.x, c.y - this.R * 0.5, '#6fe3ff');
     }
 
     /* ------------------------------------------------------------------
@@ -365,6 +390,7 @@
       } else {
         this.frenzyT = POWER_SECONDS;
         this.frenzyAcc = 0.1;
+        this.lockT = 0;
         this._emit('onBanner', 'Fest-Noz !', 'Tous les points comptent double', 1400);
       }
       this.specialCd = 16;
@@ -373,10 +399,10 @@
     _miss(it) {
       if (this.frenzyT > 0) return;
       this.missed++;
-      const x = U.clamp(it.x, 30, this.W - 30);
-      this.parts.push({ type: 'cross', x, y: this.H - 38, age: 0, life: 1.0, size: 22 });
+      const x = U.clamp(it.x, 40, this.W - 40), y = U.clamp(it.y, 70, this.H - 44);
+      this.parts.push({ type: 'cross', x, y, age: 0, life: 1.0, size: 22 });
       sfx('miss');
-      this._loseLife(x, this.H - 38, 'miss');
+      this._loseLife(x, y, 'miss');
     }
 
     _loseLife(x, y, why) {
@@ -419,12 +445,12 @@
       this._emit('onEnd', {
         win: r.win, stars: r.stars, score: this.score, target: this.level.target, levelId: this.level.id,
         sliced: this.sliced, missed: this.missed, bestCombo: this.bestCombo, lives: this.lives, maxLives: this.level.lives,
-        time: this.time,
+        whiffs: this.whiffs, time: this.time,
       });
     }
 
     /* ------------------------------------------------------------------
-       Lancers
+       Lancers : les produits arrivent par les quatre côtés
        ------------------------------------------------------------------ */
     _hazards() {
       let n = 0;
@@ -445,6 +471,23 @@
       return U.pick(lv.pool);
     }
 
+    _pickEntry() {
+      const w = (this.level && this.level.entries) || {};
+      return U.weighted(ENTRIES.map((name) => ({ name, w: w[name] != null ? w[name] : 1 }))).name;
+    }
+
+    /** paramètres de lancer au hasard pour un côté d'entrée */
+    _roll(entry) {
+      const W = this.W, H = this.H;
+      if (entry === 'up') return { entry, x: U.rand(0.24, 0.76) * W, xT: U.rand(0.2, 0.8) * W };
+      if (entry === 'left' || entry === 'right') {
+        const y = U.rand(0.46, 0.8) * H;
+        const xA = (entry === 'left' ? U.rand(0.17, 0.33) : U.rand(0.67, 0.83)) * W;
+        return { entry, y, apexY: Math.max(0.16 * H, y - U.rand(0.14, 0.32) * H), xA };
+      }
+      return { entry: 'down', x: U.rand(0.14, 0.86) * W, apexY: (Math.random() < 0.2 ? U.rand(0.52, 0.66) : U.rand(0.2, 0.5)) * H };
+    }
+
     _wave() {
       const lv = this.level, W = this.W, H = this.H, p = this._progress();
       let n = Math.round(U.lerp(lv.count[0], lv.count[1], p) + U.rand(-0.6, 0.9));
@@ -455,43 +498,78 @@
       let pat = 'spread';
       if (n > 1) pat = U.weighted(lv.patterns.map((q) => ({ name: q[0], w: q[1] }))).name;
       if (pat === 'fan' && n < 3) pat = 'spread';
-      const x0 = U.rand(0.2, 0.8) * W;
-      const dir = Math.random() < 0.5 ? -1 : 1;
-      const apex0 = U.rand(0.2, 0.42) * H;
-      for (let k = 0; k < n; k++) {
-        const q = { t: 0, id: ids[k] };
-        if (pat === 'fan') {
+      if (pat === 'quad' && n < 3) pat = 'cross';
+      const out = [];
+      if (pat === 'fan') {
+        const x0 = U.rand(0.25, 0.75) * W, apex0 = U.rand(0.2, 0.42) * H;
+        for (let k = 0; k < n; k++) {
           const o = k - (n - 1) / 2;
-          q.x = x0 + o * 0.02 * W; q.xT = x0 + o * 0.2 * W; q.apexY = apex0 + U.rand(-0.05, 0.05) * H;
-        } else if (pat === 'sides') {
-          const left = k % 2 === 0;
-          q.x = left ? 0.07 * W : 0.93 * W; q.xT = (left ? U.rand(0.3, 0.46) : U.rand(0.54, 0.7)) * W;
-          q.t = k * 0.2; q.apexY = U.rand(0.24, 0.46) * H;
-        } else if (pat === 'stream') {
-          q.x = U.clamp(x0 + dir * k * 0.05 * W, 0.1 * W, 0.9 * W); q.xT = q.x + dir * 0.12 * W;
-          q.t = k * 0.17; q.apexY = apex0 + U.rand(-0.03, 0.03) * H;
-        } else {
-          q.t = k * U.rand(0.05, 0.26);
+          out.push({ entry: 'down', x: x0 + o * 0.02 * W, xT: x0 + o * 0.2 * W, apexY: apex0 + U.rand(-0.05, 0.05) * H, t: k * 0.03 });
         }
-        this.queue.push(q);
+      } else if (pat === 'stream') {
+        const base = this._roll(this._pickEntry());
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        for (let k = 0; k < n; k++) {
+          const q = Object.assign({}, base, { t: k * 0.3 });
+          if (q.x != null) q.x = U.clamp(base.x + dir * k * 0.03 * W, 0.1 * W, 0.9 * W);
+          if (q.xT != null) q.xT = q.x != null ? q.x + (base.xT - base.x) : base.xT;
+          if (q.apexY != null) q.apexY += U.rand(-0.03, 0.03) * H;
+          out.push(q);
+        }
+      } else if (pat === 'sides') {
+        const first = Math.random() < 0.5 ? 0 : 1;
+        for (let k = 0; k < n; k++) out.push(Object.assign(this._roll((k + first) % 2 ? 'right' : 'left'), { t: k * 0.27 }));
+      } else if (pat === 'cross') {
+        const pair = Math.random() < 0.5 ? ['left', 'right'] : ['up', 'down'];
+        for (let k = 0; k < n; k++) out.push(Object.assign(this._roll(pair[k % 2]), { t: (k >> 1) * 0.34 + (k % 2) * 0.05 }));
+      } else if (pat === 'quad') {
+        const order = ['up', 'right', 'down', 'left'].sort(() => Math.random() - 0.5);
+        for (let k = 0; k < n; k++) out.push(Object.assign(this._roll(order[k % 4]), { t: k * 0.2 }));
+      } else {
+        for (let k = 0; k < n; k++) out.push(Object.assign(this._roll(this._pickEntry()), { t: k * U.rand(0.08, 0.3) }));
       }
+      out.forEach((q, k) => { q.id = ids[k]; this.queue.push(q); });
     }
 
     _launch(q) {
       const p = P.byId[q.id];
       if (!p) return;
-      const W = this.W, H = this.H, R = this.R, g = this.g;
-      const x0 = U.clamp(q.x != null ? q.x : U.rand(0.14, 0.86) * W, R, W - R);
-      const apexY = q.apexY != null ? q.apexY : U.rand(0.2, 0.52) * H;
-      const y0 = H + R * 1.5;
-      const vy = -Math.sqrt(2 * g * Math.max(60, y0 - apexY));
-      const tA = -vy / g;
-      let xT = q.xT != null ? q.xT : x0 + U.rand(-0.3, 0.3) * W;
-      const lo = Math.max(0.09 * W, (x0 + 0.05 * W) / 2), hi = Math.min(0.91 * W, (x0 + 0.95 * W) / 2);
-      if (lo < hi) xT = U.clamp(xT, lo, hi);
+      const W = this.W, H = this.H, R = this.R;
+      const entry = q.entry || 'down';
+      const gk = entry === 'up' ? 0.62 : 1;           // les produits « parachutés » du haut tombent plus doucement
+      const g = this.g * gk;
+      let x0, y0, vx, vy;
+      if (entry === 'up') {
+        x0 = U.clamp(q.x != null ? q.x : U.rand(0.24, 0.76) * W, R, W - R);
+        y0 = -R * 1.5;
+        vy = this.H * 0.05;
+        const t = (-vy + Math.sqrt(vy * vy + 2 * g * (H + R - y0))) / g;     // durée de chute jusqu'en bas
+        const xT = U.clamp(q.xT != null ? q.xT : x0 + U.rand(-0.2, 0.2) * W, 0.1 * W, 0.9 * W);
+        vx = (xT - x0) / t;
+      } else if (entry === 'left' || entry === 'right') {
+        const left = entry === 'left';
+        x0 = left ? -R * 1.5 : W + R * 1.5;
+        y0 = q.y != null ? q.y : U.rand(0.46, 0.8) * H;
+        const apexY = q.apexY != null ? q.apexY : y0 - U.rand(0.14, 0.32) * H;
+        vy = -Math.sqrt(2 * g * Math.max(40, y0 - apexY));
+        const tA = -vy / g;
+        const xA = q.xA != null ? q.xA : (left ? U.rand(0.17, 0.33) : U.rand(0.67, 0.83)) * W;
+        vx = (xA - x0) / tA;
+      } else {
+        x0 = U.clamp(q.x != null ? q.x : U.rand(0.14, 0.86) * W, R, W - R);
+        const apexY = q.apexY != null ? q.apexY : U.rand(0.2, 0.52) * H;
+        y0 = H + R * 1.5;
+        vy = -Math.sqrt(2 * g * Math.max(60, y0 - apexY));
+        const tA = -vy / g;
+        let xT = q.xT != null ? q.xT : x0 + U.rand(-0.3, 0.3) * W;
+        const lo = Math.max(0.09 * W, (x0 + 0.05 * W) / 2), hi = Math.min(0.91 * W, (x0 + 0.95 * W) / 2);
+        if (lo < hi) xT = U.clamp(xT, lo, hi);
+        vx = (xT - x0) / tA;
+      }
       this.items.push({
-        id: p.id, p, kind: p.kind, x: x0, y: y0, vx: (xT - x0) / tA, vy,
+        id: p.id, p, kind: p.kind, entry, gk, x: x0, y: y0, vx, vy,
         rot: U.rand(0, TAU), vrot: U.rand(1.0, 3.4) * U.sign(), r: R * p.hit, age: 0, dead: false, born: U.rand(0, 6),
+        zone: this.zoneAt(x0, y0), zPrev: -1, zLeftAt: 0,
       });
     }
 
@@ -505,8 +583,8 @@
       if (this.frenzyT > 0) {
         this.frenzyAcc -= dt;
         while (this.frenzyAcc <= 0) {
-          this.frenzyAcc += 0.12;
-          this._launch({ id: U.pick(lv.pool), apexY: U.rand(0.16, 0.5) * this.H });
+          this.frenzyAcc += 0.22;
+          this._launch(Object.assign(this._roll(this._pickEntry()), { id: U.pick(lv.pool) }));
         }
         return;
       }
@@ -530,7 +608,7 @@
         for (let k = 0; k < n; k++) {
           const r = Math.random();
           const id = r < 0.07 ? 'oursin' : r < 0.12 ? 'kouign_or' : U.pick(P.list).id;
-          this.queue.push({ t: k * 0.25, id, apexY: U.rand(0.2, 0.5) * this.H });
+          this.queue.push({ t: k * 0.25, id, entry: 'down', apexY: U.rand(0.2, 0.5) * this.H });
         }
       }
     }
@@ -564,12 +642,18 @@
       this.specialCd -= dt;
       this.shake = Math.max(0, this.shake - rdt * 2.2);
       this.flash = Math.max(0, this.flash - rdt * 2.6);
+      if (this.lockT > 0) this.lockT = Math.max(0, this.lockT - rdt);
+      if (this.combo.n > 0 && this.real - this.combo.t > COMBO_GAP) this.combo.n = 0;
 
       if (this.slowT > 0) this.slowT -= rdt;
       if (this.frenzyT > 0) this.frenzyT -= rdt;
 
       if (this.mode === 'ready') {
+        const before = this.countdown;
         this.countdown -= rdt;
+        // les quatre touches s'allument une à une pendant le décompte : haut, droite, bas, gauche
+        const stepA = Math.floor(before / 0.34), stepB = Math.floor(this.countdown / 0.34);
+        if (stepA !== stepB && this.countdown > 0.2) this.pads[((stepB % 4) + 4) % 4].press = 0.7;
         if (this.countdown <= 0) {
           this.mode = 'play';
           this._emit('onBanner', 'Tranchez !', '', 700);
@@ -587,29 +671,48 @@
       this._updateItems(dt);
       this._updateHalves(dt);
       this._updateParts(dt);
+      this._updatePads(rdt);
       for (const d of this.decals) { d.age += rdt; d.y += 6 * rdt; }
       this.decals = this.decals.filter((d) => d.age < d.life);
       for (const t of this.texts) { t.age += rdt; t.y += t.vy * rdt; }
       this.texts = this.texts.filter((t) => t.age < t.life);
-      this._updateTrails();
     }
 
     _updateItems(dt) {
       const W = this.W, H = this.H, g = this.g;
       let out = false;
+      for (const info of this.zoneInfo) { info.n = 0; info.haz = 0; }
       for (const it of this.items) {
-        it.vy += g * dt;
+        it.vy += g * it.gk * dt;
         it.x += it.vx * dt;
         it.y += it.vy * dt;
         it.rot += it.vrot * dt;
         it.age += dt;
-        if (it.vy > 0 && (it.y - it.r > H || it.x < -it.r * 3 || it.x > W + it.r * 3)) {
+        const z = this.zoneAt(it.x, it.y);
+        if (z !== it.zone) { it.zPrev = it.zone; it.zLeftAt = this.real; it.zone = z; }
+        const gone = (it.vy > 0 && it.y - it.r > H) || (it.vx > 0 && it.x - it.r > W) || (it.vx < 0 && it.x + it.r < 0) || it.y < -H || it.age > 14;
+        if (gone) {
           it.dead = true;
           out = true;
           if (this.mode === 'play' && it.kind === 'product') this._miss(it);
+        } else if (this._sliceable(it)) {
+          if (it.kind === 'hazard') this.zoneInfo[z].haz++; else this.zoneInfo[z].n++;
         }
       }
       if (out) this.items = this.items.filter((i) => !i.dead);
+    }
+
+    _updatePads(rdt) {
+      const k = Math.min(1, rdt * 14);
+      const active = this.mode === 'play' || this.mode === 'ready';
+      for (let z = 0; z < 4; z++) {
+        const st = this.pads[z], info = this.zoneInfo[z];
+        st.act += ((active && info.n > 0 ? 1 : 0) - st.act) * k;
+        st.haz += ((active && info.haz > 0 ? 1 : 0) - st.haz) * k;
+        st.press = Math.max(0, st.press - rdt * 4.2);
+        st.bad = Math.max(0, st.bad - rdt * 3.2);
+        st.wedge = Math.max(0, st.wedge - rdt * 5.5);
+      }
     }
 
     _updateHalves(dt) {
@@ -640,16 +743,6 @@
           p.y += p.vy * dt;
           if (p.vrot) p.rot += p.vrot * dt;
         }
-      }
-    }
-
-    _updateTrails() {
-      const now = clock();
-      for (let i = this.trails.length - 1; i >= 0; i--) {
-        const tr = this.trails[i];
-        while (tr.pts.length && now - tr.pts[0].t > TRAIL_LIFE) tr.pts.shift();
-        if (tr.combo.n > 0 && (!tr.active || now - tr.combo.t > 0.17)) this._finishCombo(tr);
-        if (!tr.active && tr.pts.length === 0) this.trails.splice(i, 1);
       }
     }
 
@@ -689,6 +782,7 @@
       }
       ctx.globalAlpha = 1;
 
+      if (this.mode !== 'attract') { this._drawZones(ctx, W, H); this._drawPads(ctx); }
       this._drawItems(ctx);
       this._drawHalves(ctx);
       this._drawParts(ctx);
@@ -696,8 +790,109 @@
       ctx.restore();
 
       this._drawOverlays(ctx, W, H);
-      this._drawTrails(ctx);
       this._drawPower(ctx, W, H);
+    }
+
+    /** diagonales, projecteurs des zones occupées et éclair de la zone qui vient d'être tranchée */
+    _drawZones(ctx, W, H) {
+      const hint = this.level && this.level.hint != null ? this.level.hint : 1;
+      for (let z = 0; z < 4; z++) {
+        const st = this.pads[z];
+        const gold = st.act * (1 - st.haz) * 0.4 * hint, red = st.haz * 0.38, white = st.wedge * 0.34;
+        if (gold < 0.01 && red < 0.01 && white < 0.01) continue;
+        ctx.save();
+        this._wedge(ctx, z);
+        ctx.clip();
+        if (gold >= 0.01) { ctx.globalAlpha = gold; ctx.fillStyle = this._grad.gold[z]; ctx.fillRect(0, 0, W, H); }
+        if (red >= 0.01) { ctx.globalAlpha = red; ctx.fillStyle = this._grad.red[z]; ctx.fillRect(0, 0, W, H); }
+        if (white >= 0.01) {
+          ctx.globalAlpha = white;
+          ctx.fillStyle = this._grad.white[z];
+          ctx.fillRect(0, 0, W, H);
+          // traits de vitesse dans le sens de la lame
+          const dv = DIRV[z], f = 1 - st.wedge;
+          const nx = -dv[1], ny = dv[0];
+          const span = z % 2 ? H : W;
+          ctx.globalAlpha = st.wedge;
+          ctx.strokeStyle = '#fff';
+          ctx.lineCap = 'round';
+          ctx.lineWidth = Math.max(3, this.R * 0.1);
+          for (let i = -3; i <= 3; i++) {
+            const along = (0.12 + 0.28 * f + (i % 2 ? 0.07 : 0)) * (z % 2 ? W : H);
+            const cx = W / 2 + dv[0] * along * 1.15 + nx * i * span * 0.075;
+            const cy = H / 2 + dv[1] * along * 1.15 + ny * i * span * 0.075;
+            const len = this.R * (1.6 + (3 - Math.abs(i)) * 0.35);
+            ctx.beginPath();
+            ctx.moveTo(cx - dv[0] * len * 0.5, cy - dv[1] * len * 0.5);
+            ctx.lineTo(cx + dv[0] * len * 0.5, cy + dv[1] * len * 0.5);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      // les deux diagonales, en pointillés
+      ctx.save();
+      ctx.setLineDash([Math.max(8, this.R * 0.28), Math.max(10, this.R * 0.36)]);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(2.5, this.R * 0.07);
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(W, H);
+      ctx.moveTo(W, 0); ctx.lineTo(0, H);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawPads(ctx) {
+      const r0 = this.pad.r;
+      for (let z = 0; z < 4; z++) {
+        const pos = this.pad.pos[z], st = this.pads[z];
+        const locked = this.lockT > 0;
+        const pulse = 0.5 + 0.5 * Math.sin(this.real * 8 + z);
+        const r = r0 * (1 + 0.07 * st.act * pulse + 0.2 * st.press);
+        ctx.save();
+        ctx.translate(pos.x + (st.bad > 0 ? Math.sin(st.bad * 40) * st.bad * r0 * 0.14 : 0), pos.y);
+        // halo de la zone occupée
+        const halo = Math.max(st.act, st.haz);
+        if (halo > 0.05) {
+          ctx.globalAlpha = halo * (0.55 + 0.35 * pulse);
+          ctx.strokeStyle = st.haz > 0.5 ? '#ff4a3d' : '#ffd23a';
+          ctx.lineWidth = r0 * 0.2;
+          D.circle(ctx, 0, 0, r * 1.38);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        // disque de la touche
+        D.circle(ctx, 0, 0, r);
+        let fill = '#fff4dc';
+        if (locked || st.bad > 0.3) fill = '#c9d0de';
+        else if (st.press > 0.45) fill = '#ffffff';
+        else if (st.haz > 0.5) fill = '#ffc7bd';
+        else if (st.act > 0.5) fill = '#ffd23a';
+        ctx.globalAlpha = locked ? 0.78 : 1;
+        D.fillStroke(ctx, fill, r0 * 0.15, INK);
+        // petit liseré intérieur
+        ctx.strokeStyle = 'rgba(20,38,75,0.28)';
+        ctx.lineWidth = r0 * 0.05;
+        D.circle(ctx, 0, 0, r * 0.76);
+        ctx.stroke();
+        // flèche
+        ctx.rotate(Math.atan2(DIRV[z][1], DIRV[z][0]));
+        const a = r * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(a, 0);
+        ctx.lineTo(-a * 0.15, -a * 0.95);
+        ctx.lineTo(-a * 0.15, -a * 0.38);
+        ctx.lineTo(-a * 0.95, -a * 0.38);
+        ctx.lineTo(-a * 0.95, a * 0.38);
+        ctx.lineTo(-a * 0.15, a * 0.38);
+        ctx.lineTo(-a * 0.15, a * 0.95);
+        ctx.closePath();
+        D.fillStroke(ctx, locked || st.bad > 0.3 ? '#7b869d' : st.haz > 0.5 ? '#c4271c' : '#1d3f8a', r0 * 0.07, INK);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
     }
 
     _drawItems(ctx) {
@@ -756,6 +951,9 @@
           case 'slash': {
             ctx.globalAlpha = 1 - f;
             ctx.lineCap = 'round';
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = p.size * (1 - f * 0.5) * 1.6;
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x2, p.y2); ctx.stroke();
             ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = p.size * (1 - f * 0.6);
             ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x2, p.y2); ctx.stroke();
@@ -819,8 +1017,8 @@
         const f = t.age / t.life;
         const sc = U.easeOutBack(Math.min(1, f * 6)) * (1 + 0.1 * Math.sin(f * 3));
         ctx.globalAlpha = f < 0.7 ? 1 : 1 - (f - 0.7) / 0.3;
-        ctx.font = t.size * sc + 'px ' + FONT;
-        ctx.lineWidth = t.size * 0.24;
+        ctx.font = t.size * sc * (this.R / 50 > 1.3 ? 1.2 : 1) + 'px ' + FONT;
+        ctx.lineWidth = t.size * 0.26;
         ctx.strokeStyle = INK;
         ctx.strokeText(t.text, t.x, t.y);
         ctx.fillStyle = t.color;
@@ -849,7 +1047,7 @@
         ctx.fillRect(0, 0, W, H);
       }
       if (this.mode === 'lost') {
-        ctx.fillStyle = 'rgba(30,10,20,' + Math.min(0.45, (1.5 - this.endT) * 0.4) + ')';
+        ctx.fillStyle = 'rgba(20,10,30,' + Math.min(0.45, (1.5 - this.endT) * 0.4) + ')';
         ctx.fillRect(0, 0, W, H);
       }
       if (this.flash > 0.01) {
@@ -858,72 +1056,31 @@
       }
     }
 
-    _drawTrails(ctx) {
-      const now = clock();
-      const lv = this.level;
-      const col = lv ? lv.trail : '#ffffff';
-      const maxW = Math.max(9, this.R * 0.34);
-      for (const tr of this.trails) {
-        const pts = tr.pts, n = pts.length;
-        if (n < 2) continue;
-        const Lp = [], Rp = [];
-        for (let i = 0; i < n; i++) {
-          const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
-          let dx = b.x - a.x, dy = b.y - a.y;
-          const l = Math.hypot(dx, dy) || 1;
-          dx /= l; dy /= l;
-          const age = Math.min(1, (now - pts[i].t) / TRAIL_LIFE);
-          const w = maxW * Math.pow(1 - age, 1.25) * (0.35 + 0.65 * Math.min(1, (i + 1) / 3));
-          Lp.push([pts[i].x - dy * w, pts[i].y + dx * w]);
-          Rp.push([pts[i].x + dy * w, pts[i].y - dx * w]);
-        }
-        const strip = (k) => {
-          ctx.beginPath();
-          const sc = (pt, c) => [c[0] + (pt.x - c[0]) * (1 - k), c[1] + (pt.y - c[1]) * (1 - k)];
-          ctx.moveTo(sc(pts[0], Lp[0])[0], sc(pts[0], Lp[0])[1]);
-          for (let i = 1; i < n; i++) { const q = sc(pts[i], Lp[i]); ctx.lineTo(q[0], q[1]); }
-          for (let i = n - 1; i >= 0; i--) { const q = sc(pts[i], Rp[i]); ctx.lineTo(q[0], q[1]); }
-          ctx.closePath();
-        };
-        ctx.lineJoin = 'round';
-        strip(0);
-        ctx.fillStyle = col;
-        ctx.globalAlpha = 0.5;
-        ctx.fill();
-        ctx.globalAlpha = 1;
-        strip(0.38);
-        ctx.fillStyle = '#ffffff';
-        ctx.fill();
-        const h = pts[n - 1];
-        ctx.beginPath(); ctx.arc(h.x, h.y, maxW * 0.55, 0, TAU);
-        ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1;
-      }
-    }
-
     _drawPower(ctx, W) {
       const list = [];
       if (this.frenzyT > 0) list.push({ label: 'FEST-NOZ  ×2', f: this.frenzyT / POWER_SECONDS, c1: '#ffe07a', c2: '#ff9a1f' });
       if (this.slowT > 0) list.push({ label: 'MARÉE BASSE', f: this.slowT / POWER_SECONDS, c1: '#9ae8ff', c2: '#2aa7c9' });
       if (!list.length) return;
-      const w = Math.min(230, W * 0.6), h = 38;
-      let y = Math.max(96, this.H * 0.12);
+      const k = Math.max(1, this.pad.r / 44);
+      const w = Math.min(230 * k, W * 0.6), h = 38 * k;
+      let y = this.pad.pos[0].y + this.pad.r + 14 * k;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (const it of list) {
         const x = W / 2 - w / 2;
         D.roundRect(ctx, x, y, w, h, h / 2);
-        D.fillStroke(ctx, D.lin(ctx, 0, y, 0, y + h, [[0, it.c1], [1, it.c2]]), 4);
+        D.fillStroke(ctx, D.lin(ctx, 0, y, 0, y + h, [[0, it.c1], [1, it.c2]]), 4 * k);
         ctx.save();
         D.roundRect(ctx, x + 3, y + 3, w - 6, h - 6, h / 2);
         ctx.clip();
-        ctx.fillStyle = 'rgba(58,34,22,0.28)';
+        ctx.fillStyle = 'rgba(20,38,75,0.3)';
         ctx.fillRect(x + 3 + (w - 6) * it.f, y, w, h);
         ctx.restore();
-        ctx.font = '22px ' + FONT;
-        ctx.lineWidth = 5; ctx.lineJoin = 'round';
+        ctx.font = 22 * k + 'px ' + FONT;
+        ctx.lineWidth = 5 * k; ctx.lineJoin = 'round';
         ctx.strokeStyle = INK; ctx.strokeText(it.label, W / 2, y + h / 2 + 1);
         ctx.fillStyle = '#fff'; ctx.fillText(it.label, W / 2, y + h / 2 + 1);
-        y += h + 8;
+        y += h + 8 * k;
       }
     }
 
@@ -931,11 +1088,13 @@
     debug() {
       return {
         mode: this.mode, score: this.score, lives: this.lives, items: this.items.length, halves: this.halves.length,
-        sliced: this.sliced, missed: this.missed, W: this.W, H: this.H, R: this.R, timeScale: this.timeScale,
-        slowT: this.slowT, frenzyT: this.frenzyT, paused: this.paused,
+        sliced: this.sliced, missed: this.missed, whiffs: this.whiffs, W: this.W, H: this.H, R: this.R, timeScale: this.timeScale,
+        slowT: this.slowT, frenzyT: this.frenzyT, paused: this.paused, lockT: this.lockT, combo: this.combo.n,
+        zones: this.zoneInfo.map((z) => z.n + '/' + z.haz).join(' '),
       };
     }
   }
 
   MG.SliceGame = SliceGame;
+  SliceGame.UP = UP; SliceGame.RIGHT = RIGHT; SliceGame.DOWN = DOWN; SliceGame.LEFT = LEFT;
 })();
