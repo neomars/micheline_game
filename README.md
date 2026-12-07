@@ -59,10 +59,10 @@ La musique est faite de **vrais enregistrements libres de droits** (dossier `mus
 <!-- MUSIQUE:DEBUT -->
 | Écran | Pistes, dans l’ordre (interprète · licence) |
 |---|---|
-| Accueil et choix du niveau | *Tri Martolod* (Chant traditionnel · enregistrement publié sur Breizh Partitions · CC BY-SA)<br>*Hanter dro* (Sonerien Lanhouarne (arrangement) · Breizh Partitions · CC BY-SA) |
-| Bronze · Cancale | *An dro fée de la victoire* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA)<br>*Hanter dro – An dro* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA)<br>*Hanter dro* (Sonerien Lanhouarne (arrangement) · Breizh Partitions · CC BY-SA) |
-| Argent · Saint-Malo | *Hanter dro – An dro* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA)<br>*An dro fée de la victoire* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA) |
-| Or · Mont-Saint-Michel | *Hanter dro – An dro* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA)<br>*Tri Martolod* (Chant traditionnel · enregistrement publié sur Breizh Partitions · CC BY-SA) |
+| Accueil et choix du niveau | *Tri Martolod* (Chant traditionnel · enregistrement publié sur Breizh Partitions · CC BY-SA 3.0)<br>*Hanter dro* (Sonerien Lanhouarne (arrangement) · Breizh Partitions · CC BY-SA 3.0) |
+| Bronze · Cancale | *An dro fée de la victoire* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA 3.0)<br>*Hanter dro – An dro* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA 3.0)<br>*Hanter dro* (Sonerien Lanhouarne (arrangement) · Breizh Partitions · CC BY-SA 3.0) |
+| Argent · Saint-Malo | *Hanter dro – An dro* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA 3.0)<br>*An dro fée de la victoire* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA 3.0) |
+| Or · Mont-Saint-Michel | *Hanter dro – An dro* (Patrick Duplenne (composition, arrangement) · Breizh Partitions · CC BY-SA 3.0)<br>*Tri Martolod* (Chant traditionnel · enregistrement publié sur Breizh Partitions · CC BY-SA 3.0) |
 <!-- MUSIQUE:FIN -->
 
 ### D’où viennent les pistes, et ce que dit leur licence
