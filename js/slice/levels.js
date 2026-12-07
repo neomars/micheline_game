@@ -1,42 +1,49 @@
-/* Tranch'Breizh — les trois niveaux, un par coiffe bigoudène : Bronze, Argent, Or. */
+/* Tranch'Breizh — les trois niveaux, un par coiffe bigoudène : Bronze (Cancale), Argent (Saint-Malo), Or (Mont-Saint-Michel).
+   entries   : poids des quatre côtés d'où arrivent les produits (bas, gauche, droite, haut)
+   whiffLock : durée (s) pendant laquelle les touches se bloquent quand on appuie sur une zone vide
+   hint      : intensité du projecteur qui éclaire les zones occupées (1 = franc, 0 = discret) */
 (function () {
   'use strict';
   const MG = window.MG;
+  const known = (list) => list.filter((id) => MG.products.byId[id]);
 
-  const BASE = ['chou', 'beurre', 'huitre', 'pomme', 'fraise', 'crepes', 'sardine'];
-  const MID = BASE.concat(['oignon', 'artichaut', 'coquille']);
-  const ALL = MID.concat(['tourteau', 'kouign']);
+  const BASE = known(['chou', 'beurre', 'huitre', 'pomme', 'fraise', 'crepes', 'sardine']);
+  const MID = known(BASE.concat(['oignon', 'artichaut', 'coquille', 'moule']));
+  const ALL = known(MID.concat(['tourteau', 'kouign', 'omelette']));
 
   MG.levels = [
     {
-      id: 'bronze', tier: 'bronze', name: 'Bronze', place: 'Le Port', scene: 'port',
-      blurb: 'Lever de soleil sur le port : parfait pour s’échauffer.',
+      id: 'bronze', tier: 'bronze', name: 'Bronze', place: 'Cancale', scene: 'cancale',
+      blurb: 'Les parcs à huîtres au lever du jour : parfait pour s’échauffer.',
       level: 1,
-      target: 60, lives: 3, g: 1.55, trail: '#ffd9a0',
+      target: 60, lives: 3, g: 1.5,
       pool: BASE,
-      interval: [1.65, 1.05], count: [1, 2.4], maxCount: 3, maxItems: 6,
+      interval: [1.7, 1.15], count: [1, 2.3], maxCount: 3, maxItems: 6,
       hazardFrom: 0.22, hazard: [0.07, 0.11], maxHazards: 1, special: 0.035,
-      patterns: [['spread', 6], ['fan', 1], ['stream', 1]],
+      entries: { down: 5, left: 3, right: 3, up: 1.5 }, whiffLock: 0.2, hint: 1,
+      patterns: [['spread', 5], ['stream', 2], ['sides', 1]],
     },
     {
-      id: 'silver', tier: 'silver', name: 'Argent', place: 'Le Phare', scene: 'phare',
-      blurb: 'La nuit tombe sur le phare : ça va plus vite.',
+      id: 'silver', tier: 'silver', name: 'Argent', place: 'Saint-Malo', scene: 'stmalo',
+      blurb: 'Les remparts de la cité corsaire au soleil couchant : ça va plus vite.',
       level: 2,
-      target: 130, lives: 3, g: 1.7, trail: '#e4f1ff',
+      target: 130, lives: 3, g: 1.62,
       pool: MID,
-      interval: [1.4, 0.85], count: [1.6, 3.2], maxCount: 4, maxItems: 8,
+      interval: [1.45, 0.95], count: [1.6, 3.2], maxCount: 4, maxItems: 8,
       hazardFrom: 0.1, hazard: [0.1, 0.17], maxHazards: 2, special: 0.04,
-      patterns: [['spread', 4], ['fan', 2], ['stream', 2], ['sides', 1]],
+      entries: { down: 3, left: 3, right: 3, up: 2.5 }, whiffLock: 0.27, hint: 0.8,
+      patterns: [['spread', 4], ['stream', 2], ['sides', 2], ['cross', 2], ['fan', 1]],
     },
     {
-      id: 'gold', tier: 'gold', name: 'Or', place: 'Le Fest-Noz', scene: 'fest',
-      blurb: 'Le fest-noz bat son plein : seuls les experts dansent ici.',
+      id: 'gold', tier: 'gold', name: 'Or', place: 'Mont-Saint-Michel', scene: 'mont',
+      blurb: 'Le Mont illuminé sous les étoiles : seuls les experts tiennent.',
       level: 3,
-      target: 200, lives: 3, g: 1.85, trail: '#fff0a0',
+      target: 200, lives: 3, g: 1.75,
       pool: ALL,
-      interval: [1.2, 0.72], count: [2, 4], maxCount: 5, maxItems: 10,
+      interval: [1.25, 0.8], count: [2, 4], maxCount: 5, maxItems: 10,
       hazardFrom: 0, hazard: [0.12, 0.2], maxHazards: 2, special: 0.045,
-      patterns: [['spread', 3], ['fan', 2], ['stream', 2], ['sides', 2]],
+      entries: { down: 2, left: 3, right: 3, up: 3 }, whiffLock: 0.34, hint: 0.6,
+      patterns: [['spread', 3], ['stream', 2], ['sides', 2], ['cross', 2], ['quad', 2]],
     },
   ];
   MG.levels.byId = {};

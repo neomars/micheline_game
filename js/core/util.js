@@ -75,6 +75,8 @@
       return list[list.length - 1];
     },
     now: () => (window.performance ? performance.now() : Date.now()) / 1000,
+    /** taille de base de l'interface en pixels : tout le dessin des menus s'y rapporte (1 rem) */
+    rem: () => parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16,
   });
 
   /* ---------- stockage (jamais bloquant) ---------- */

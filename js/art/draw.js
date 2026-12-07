@@ -3,12 +3,13 @@
   'use strict';
   const MG = window.MG;
   const TAU = MG.util.TAU;
-  const INK = '#3a2216';
+  /* encre bleu marine : le « trait de feutre » de tout le jeu ; boost = épaisseur des contours (1 = trait d'origine) */
+  const INK = '#12244a';
 
-  const D = (MG.draw = { INK });
+  const D = (MG.draw = { INK, boost: 1.22 });
 
   D.stroke = function (ctx, lw, col) {
-    ctx.lineWidth = lw == null ? 6 : lw;
+    ctx.lineWidth = (lw == null ? 6 : lw) * D.boost;
     ctx.strokeStyle = col || INK;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -117,10 +118,42 @@
     ctx.save();
     ctx.translate(x, y);
     D.roundRect(ctx, -s / 2, -s / 2, s, s, s * 0.22);
-    D.fillStroke(ctx, '#ffffff', 2.4, 'rgba(58,34,22,0.75)');
+    D.fillStroke(ctx, '#ffffff', 2.4, 'rgba(20,41,90,0.8)');
     ctx.fillStyle = 'rgba(160,190,210,0.55)';
     ctx.fillRect(s * 0.05, s * 0.05, s * 0.3, s * 0.3);
     ctx.restore();
+  };
+
+  /**
+   * Autocollant : ajoute, derrière ce qui est déjà dessiné sur le canvas, un contour clair (largeur w en pixels du canvas)
+   * et une ombre portée franche. Les produits se détachent ainsi de n'importe quel décor, de jour comme de nuit.
+   */
+  let haloTmp = null;
+  D.halo = function (canvas, w, color, shadow) {
+    const S = canvas.width, Hh = canvas.height;
+    if (!haloTmp || haloTmp.width !== S || haloTmp.height !== Hh) { haloTmp = document.createElement('canvas'); haloTmp.width = S; haloTmp.height = Hh; }
+    const t = haloTmp.getContext('2d');
+    t.setTransform(1, 0, 0, 1, 0, 0);
+    t.globalCompositeOperation = 'source-over';
+    t.clearRect(0, 0, S, Hh);
+    t.drawImage(canvas, 0, 0);
+    t.globalCompositeOperation = 'source-in';
+    t.fillStyle = color || '#fffaf0';
+    t.fillRect(0, 0, S, Hh);
+    const c = canvas.getContext('2d');
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'destination-over';
+    const n = 14;
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU; c.drawImage(haloTmp, Math.cos(a) * w, Math.sin(a) * w); }
+    for (let i = 0; i < n / 2; i++) { const a = ((i + 0.5) / (n / 2)) * TAU; c.drawImage(haloTmp, Math.cos(a) * w * 0.55, Math.sin(a) * w * 0.55); }
+    if (shadow) {
+      t.globalCompositeOperation = 'source-in';
+      t.fillStyle = shadow;
+      t.fillRect(0, 0, S, Hh);
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; c.drawImage(haloTmp, Math.cos(a) * w * 0.8 + w * 0.5, Math.sin(a) * w * 0.8 + w * 1.15); }
+    }
+    c.restore();
   };
 
   /** Crée un canvas HTML dimensionné pour le DPR et renvoie {canvas, ctx} avec l'échelle appliquée. */

@@ -1,6 +1,6 @@
 # Micheline — les jeux bretons
 
-Un jeu vidéo **deux-en-un**, tout en **dessin cartoon** (gros contours, couleurs vives), 100 % Bretagne.
+Un jeu vidéo **deux-en-un**, tout en **affiche bretonne** (encre bleu marine, papier crème, rouge et jaune, rayures gwenn-ha-du, hermines, triskell, fanions), 100 % Bretagne. Il est pensé pour être joué **à la télécommande** (Fire TV), et reste jouable au clavier, à la souris et au doigt.
 
 | | Jeu | État |
 |---|---|---|
@@ -9,32 +9,48 @@ Un jeu vidéo **deux-en-un**, tout en **dessin cartoon** (gros contours, couleur
 
 ## Tranch’Breizh
 
-Des produits de Bretagne sont lancés en l’air : **glisse le doigt (ou la souris, bouton enfoncé) pour les trancher**.
+Des produits de Bretagne sont lancés en l’air. L’écran est partagé en **quatre zones** (haut, droite, bas, gauche) par ses deux diagonales, et chaque zone a sa **flèche** de la télécommande. Quand des produits passent dans une zone, **appuie sur la flèche de cette zone : tout ce qui s’y trouve est tranché d’un coup.**
 
-- **Produits** : chou-fleur et oignon rosé de Roscoff, beurre salé, huître, artichaut, crêpes, kouign-amann, fraise de Plougastel, pomme à cidre, sardine, tourteau, coquille Saint-Jacques. Les huîtres, le tourteau, la coquille et le kouign-amann rapportent 2 points, les autres 1.
-- **Oursins** : à éviter ! Les trancher coûte une coiffe.
+- **Quatre touches, quatre zones** : ↑ haut, → droite, ↓ bas, ← gauche. Les zones qui contiennent des produits s’éclairent, et les quatre « boutons » de l’écran s’allument quand on appuie.
+- **Flèche pour rien** : appuyer sur une zone vide bloque les touches un court instant (de moins en moins indulgent d’un niveau à l’autre). Pendant le fest-noz, on a le droit de s’amuser.
+- **Un peu de souplesse** : un produit qui vient de quitter une zone peut encore être tranché pendant 0,15 s.
+- **Produits** : chou-fleur et oignon rosé de Roscoff, beurre salé, huître, artichaut, crêpes, kouign-amann, fraise de Plougastel, pomme à cidre, sardine, tourteau, coquille Saint-Jacques, moule de bouchot, omelette de la Mère Poulard. Les huîtres, le tourteau, la coquille, l’omelette et le kouign-amann rapportent 2 points, les autres 1.
+- **Oursins** : à éviter ! Les trancher coûte une coiffe. Une zone où il y a un oursin devient rouge : attends qu’il soit passé.
 - **Trois coiffes = trois vies** : un produit qui retombe sans être tranché fait perdre une coiffe.
-- **Combos** : trancher trois produits (ou plus) d’un seul geste donne des points bonus.
+- **Combos** : trancher trois produits (ou plus) coup sur coup donne des points bonus.
 - **Bonus rares** : la *bolée de cidre* ralentit le temps (« Marée basse »), le *kouign-amann doré* lance le fest-noz (points ×2).
 - **Carnet des produits** : chaque produit tranché pour la première fois s’y inscrit, avec sa petite anecdote.
 
-### Les niveaux : trois coiffes bigoudènes
+### Les niveaux : trois coiffes bigoudènes, trois lieux
 
 | Coiffe | Lieu | Objectif | Ambiance |
 |---|---|---|---|
-| **Bronze** | Le Port | 60 points | lever de soleil, pour s’échauffer |
-| **Argent** | Le Phare | 130 points | nuit étoilée, ça va plus vite |
-| **Or** | Le Fest-Noz | 200 points | guirlandes, lanternes, rythme endiablé |
+| **Bronze** | **Cancale** | 60 points | les parcs à huîtres au lever du jour, pour s’échauffer |
+| **Argent** | **Saint-Malo** | 130 points | les remparts de la cité corsaire au soleil couchant, ça va plus vite |
+| **Or** | **Mont-Saint-Michel** | 200 points | le Mont illuminé sous les étoiles, rythme endiablé : seuls les experts tiennent |
 
 Atteindre l’objectif remporte la coiffe du niveau et débloque la suivante. Jusqu’à **3 étoiles** par niveau (3 : aucune coiffe perdue, 2 : au moins deux coiffes restantes, 1 : le reste). Les scores, étoiles, niveaux débloqués et le carnet sont **sauvegardés dans le navigateur** (le lien « Tout débloquer » en bas de l’écran des niveaux donne accès aux trois coiffes tout de suite).
 
 ### Commandes
 
-| Action | Souris / clavier | Tactile |
-|---|---|---|
-| Trancher | glisser, bouton enfoncé | glisser le doigt |
-| Pause | `Échap` ou `P` (la pause s’active aussi si la fenêtre perd le focus) | bouton ⏸ |
-| Son coupé / remis | `M` | bouton haut-parleur |
+| Action | Télécommande Fire TV | Clavier (Ubuntu, etc.) | Souris / tactile |
+|---|---|---|---|
+| Trancher la zone du haut / droite / bas / gauche | ↑ → ↓ ← du pavé directionnel | flèches (ou `W` `D` `S` `A` — `Z` `D` `S` `Q` sur un clavier AZERTY) | toucher / cliquer la zone |
+| Se déplacer dans les menus | pavé directionnel | flèches | pointer |
+| Valider | Sélection (rond du milieu) | `Entrée` | cliquer |
+| Retour / fermer | Retour | `Échap` ou `Retour arrière` | boutons à l’écran |
+| Pause (en jeu) | Sélection, Menu ou Lecture/Pause | `Entrée`, `Échap` ou `P` | bouton ⏸ |
+| Son coupé / remis | – | `M` | bouton haut-parleur |
+
+Dès qu’une touche est utilisée, l’interface passe en **mode télécommande** : un gros contour doré entoure l’élément choisi, des rappels de touches s’affichent en bas des menus, et les boutons de souris disparaissent du jeu. Au premier clic ou toucher, elle revient en mode souris.
+
+### Sur Fire TV (Fire OS)
+
+Le jeu est une page web statique : aucun serveur, aucune compilation. Il s’adapte à une télé 1080p (la taille de tous les menus suit la hauteur de l’écran, texte lisible à 3 mètres) et laisse des **marges de sécurité de 5 %**, comme le veulent les téléviseurs. Le mode télé s’active tout seul sur Fire TV, Android TV et les navigateurs sans souris ni écran tactile.
+
+- Pour **prévisualiser le mode télé sur un ordinateur**, ajouter `?tv` à l’adresse : `index.html?tv` (ou `http://localhost:8000/?tv`). Les flèches du clavier jouent alors le rôle du pavé directionnel de la télécommande.
+- Les touches Retour (`Échap`, `Retour arrière`, `BrowserBack`, code Android 4), Sélection (`Entrée`, code 23) et Lecture/Pause sont reconnues.
+- Non testé sur un vrai téléviseur : le plus simple est de l’ouvrir dans le navigateur Silk, ou de l’emballer dans une application WebView.
 
 ## Lancer le jeu
 
@@ -45,7 +61,7 @@ Aucune installation, aucune dépendance, aucune étape de compilation : ouvrir *
 python3 -m http.server 8000   # puis http://localhost:8000
 ```
 
-L’affichage s’adapte au téléphone (portrait et paysage), à la tablette et à l’ordinateur.
+L’affichage s’adapte à la télé, à l’ordinateur, à la tablette et au téléphone (portrait et paysage).
 
 ## Comment c’est fait
 
@@ -53,25 +69,27 @@ Du JavaScript « classique » (pas de module, pas de bibliothèque) sur un `<can
 
 ```
 index.html            structure des écrans (accueil, niveaux, jeu, pause, résultat…)
-css/style.css         habillage cartoon et mises en page adaptatives
+css/style.css         style « affiche bretonne » (contours marine, ombres franches, trames) et mises en page adaptatives
 fonts/                police Lilita One (licence SIL OFL 1.1)
 js/core/util.js       outils (maths, hasard, stockage local, mini bus d’événements)
+js/core/nav.js        navigation à la télécommande : focus spatial, Sélection, Retour, mode télé
 js/core/audio.js      bruitages et musique synthétisés
 js/art/draw.js        petits outils de dessin (contours épais, dégradés, brillances…)
+js/art/ornaments.js   hermines, triskell, dentelle, fanions, gwenn-ha-du
 js/art/products.js    les produits bretons, l’oursin et les bonus
 js/art/ui-art.js      coiffes bigoudènes, Micheline la mascotte, étoiles, cadenas
-js/art/scenes.js      décors : le port, le phare, le fest-noz
+js/art/scenes.js      décors : Cancale, Saint-Malo, le Mont-Saint-Michel
 js/slice/sprites.js   produits pré-dessinés + moitiés tranchées
 js/slice/levels.js    les trois niveaux (objectif, rythme, produits, dangers)
-js/slice/game.js      le moteur de Tranch’Breizh (lancers, lame, combos, vies, bonus)
-js/ui.js              écrans, HUD, progression, carnet
+js/slice/game.js      le moteur de Tranch’Breizh (zones, touches, combos, vies, bonus)
+js/ui.js              écrans, HUD, progression, carnet, clavier et télécommande
 js/main.js            démarrage
 tools/gallery.html    galerie de développement : tous les dessins sur une page
 ```
 
 ### Ajouter le second jeu
 
-L’accueil (`#screen-hub` dans `index.html`) contient déjà la carte « Jeu 2 — Bientôt… ». Pour la brancher : remplacer la carte verrouillée par un `<button>` comme celle du jeu 1, puis ajouter un écran et un moteur sous `js/<nom-du-jeu>/`. Le décor, le son, le stockage (`MG.store`) et les outils de dessin sont partagés.
+L’accueil (`#screen-hub` dans `index.html`) contient déjà la carte « Jeu 2 — Bientôt… ». Pour la brancher : remplacer la carte verrouillée par un `<button>` comme celle du jeu 1, puis ajouter un écran et un moteur sous `js/<nom-du-jeu>/`. Le décor, le son, le stockage (`MG.store`), la navigation à la télécommande (`MG.nav` : tout `<button>` ou élément `data-nav` d’un écran est atteignable aux flèches) et les outils de dessin sont partagés.
 
 ## Crédits
 

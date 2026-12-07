@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#1d3f7a">
+<meta name="theme-color" content="#14295a">
 <title>Micheline, jeux bretons</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -16,21 +16,22 @@
     <button class="icon-btn sound-btn sound-toggle" id="btn-sound" type="button" aria-label="Couper ou remettre le son">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
     </button>
+    <canvas class="orn bunting" data-orn="bunting" aria-hidden="true"></canvas>
     <div class="hub">
       <header class="logo">
-        <p class="logo-kicker">Les jeux de</p>
+        <p class="logo-kicker"><canvas class="orn mark" data-orn="ermine" aria-hidden="true"></canvas>Les jeux de<canvas class="orn mark" data-orn="ermine" aria-hidden="true"></canvas></p>
         <h1 class="logo-title">Micheline</h1>
-        <p class="logo-tag"><i class="gwenn" aria-hidden="true"></i>2 jeux en 1 · 100 % Bretagne<i class="gwenn" aria-hidden="true"></i></p>
+        <p class="logo-tag"><i class="gwenn" aria-hidden="true"></i><span>2 jeux en 1 · 100 % Bretagne</span><i class="gwenn" aria-hidden="true"></i></p>
       </header>
       <div class="game-cards">
-        <button class="game-card g1" id="btn-game1" type="button">
+        <button class="game-card g1" id="btn-game1" type="button" data-nav-default>
           <canvas class="card-art" id="art-game1" aria-hidden="true"></canvas>
           <span class="badge">Jeu 1</span>
           <span class="card-name">Tranch’Breizh</span>
           <span class="card-desc">Tranche les produits de Bretagne avant qu’ils ne tombent. Trois coiffes à gagner.</span>
-          <span class="card-go">Jouer</span>
+          <span class="btn card-go">Jouer</span>
         </button>
-        <div class="game-card g2 locked" aria-disabled="true">
+        <div class="game-card g2 locked" id="btn-game2" role="button" tabindex="0" aria-disabled="true">
           <canvas class="card-art" id="art-game2" aria-hidden="true"></canvas>
           <span class="badge">Jeu 2</span>
           <span class="card-name">Bientôt…</span>
@@ -45,7 +46,7 @@
     </div>
   </section>
 
-  <!-- ============ CHOIX DU NIVEAU : trois coiffes ============ -->
+  <!-- ============ CHOIX DU NIVEAU : trois coiffes, trois lieux ============ -->
   <section class="screen" id="screen-levels" aria-label="Choix du niveau">
     <header class="bar">
       <button class="icon-btn" id="btn-lv-back" type="button" aria-label="Retour à l’accueil">
@@ -79,7 +80,8 @@
     </div>
     <div class="hud-right">
       <div class="lives" id="hud-lives" aria-label="Vies restantes"></div>
-      <button class="icon-btn" id="btn-pause" type="button" aria-label="Pause">
+      <span class="hud-hint" aria-hidden="true">OK = pause</span>
+      <button class="icon-btn" id="btn-pause" type="button" aria-label="Pause" data-nav-skip>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="4.5" width="4.6" height="15" rx="1.6" fill="currentColor"/><rect x="13.9" y="4.5" width="4.6" height="15" rx="1.6" fill="currentColor"/></svg>
       </button>
     </div>
@@ -89,15 +91,20 @@
 
   <!-- ============ PAUSE ============ -->
   <section class="screen modal" id="screen-pause" aria-label="Pause">
-    <div class="panel">
-      <button class="icon-btn small sound-toggle corner" type="button" aria-label="Couper ou remettre le son">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
-      </button>
-      <h2 class="panel-title">Pause</h2>
-      <div class="btns">
-        <button class="btn" id="btn-resume" type="button">Reprendre</button>
-        <button class="btn alt" id="btn-restart" type="button">Recommencer</button>
-        <button class="btn alt" id="btn-quit" type="button">Quitter</button>
+    <div class="panel pause">
+      <header class="panel-head">
+        <h2 class="panel-title">Pause</h2>
+        <button class="icon-btn small sound-toggle corner" type="button" aria-label="Couper ou remettre le son">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
+      <div class="panel-body">
+        <div class="btns col">
+          <button class="btn" id="btn-resume" type="button" data-nav-default>Reprendre</button>
+          <button class="btn alt" id="btn-restart" type="button">Recommencer</button>
+          <button class="btn alt" id="btn-quit" type="button">Quitter</button>
+        </div>
       </div>
     </div>
   </section>
@@ -105,15 +112,18 @@
   <!-- ============ RÉSULTAT ============ -->
   <section class="screen modal" id="screen-result" aria-label="Résultat">
     <div class="panel result">
-      <canvas id="res-hat" aria-hidden="true"></canvas>
-      <h2 class="panel-title" id="res-title">Bravo !</h2>
-      <p class="res-sub" id="res-sub"></p>
-      <div class="stars" id="res-stars" aria-label="Étoiles obtenues"></div>
-      <dl class="stats" id="res-stats"></dl>
-      <div class="btns">
-        <button class="btn" id="btn-next" type="button">Niveau suivant</button>
-        <button class="btn alt" id="btn-again" type="button">Rejouer</button>
-        <button class="btn alt" id="btn-menu" type="button">Menu</button>
+      <header class="panel-head"><h2 class="panel-title res-title" id="res-title">Bravo !</h2></header>
+      <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
+      <div class="panel-body">
+        <canvas id="res-hat" aria-hidden="true"></canvas>
+        <p class="res-sub" id="res-sub"></p>
+        <div class="stars" id="res-stars" aria-label="Étoiles obtenues"></div>
+        <dl class="stats" id="res-stats"></dl>
+        <div class="btns">
+          <button class="btn" id="btn-next" type="button">Niveau suivant</button>
+          <button class="btn alt" id="btn-again" type="button">Rejouer</button>
+          <button class="btn alt" id="btn-menu" type="button">Menu</button>
+        </div>
       </div>
     </div>
   </section>
@@ -121,35 +131,51 @@
   <!-- ============ COMMENT JOUER ============ -->
   <section class="screen modal" id="screen-howto" aria-label="Comment jouer">
     <div class="panel howto">
-      <h2 class="panel-title">Comment jouer ?</h2>
-      <ul class="howto-list">
-        <li><canvas data-icon="swipe" aria-hidden="true"></canvas><p><b>Glisse</b> le doigt (ou la souris, bouton enfoncé) sur les produits pour les trancher.</p></li>
-        <li><canvas data-prod="oursin" aria-hidden="true"></canvas><p><b>Évite les oursins !</b> Ils piquent et coûtent une coiffe.</p></li>
-        <li><canvas data-icon="lives" aria-hidden="true"></canvas><p>Un produit qui tombe fait perdre <b>une coiffe</b>. Tu en as trois.</p></li>
-        <li><span class="duo"><canvas data-prod="bolee" aria-hidden="true"></canvas><canvas data-prod="kouign_or" aria-hidden="true"></canvas></span><p><b>Bolée de cidre :</b> le temps ralentit. <b><span class="nw">Kouign-amann</span> doré :</b> <span class="nw">fest-noz</span>, points ×2 !</p></li>
-        <li><canvas data-hat="gold" aria-hidden="true"></canvas><p>Atteins l’objectif pour gagner la coiffe du niveau : <b>bronze, argent, puis or</b>.</p></li>
-      </ul>
-      <button class="btn" id="btn-howto-ok" type="button">C’est parti !</button>
+      <header class="panel-head"><h2 class="panel-title">Comment jouer ?</h2></header>
+      <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
+      <div class="panel-body">
+        <ul class="howto-list">
+          <li><canvas data-icon="zones" aria-hidden="true"></canvas><p><b>Quatre zones, quatre flèches.</b> Quand un produit passe dans une zone, appuie sur la flèche de cette zone. Sans télécommande, touche la zone.</p></li>
+          <li><canvas data-icon="combo" aria-hidden="true"></canvas><p><b>Tout ce qui est dans la zone est tranché</b> d’un coup : plusieurs à la fois, c’est un combo !</p></li>
+          <li><canvas data-prod="oursin" aria-hidden="true"></canvas><p><b>Pas d’oursin !</b> Il coûte une coiffe. Et une flèche pour rien bloque tes touches un instant.</p></li>
+          <li><canvas data-icon="lives" aria-hidden="true"></canvas><p>Un produit qui tombe fait perdre <b>une coiffe</b>. Tu en as trois.</p></li>
+          <li><span class="duo"><canvas data-prod="bolee" aria-hidden="true"></canvas><canvas data-prod="kouign_or" aria-hidden="true"></canvas></span><p><b>Bolée de cidre :</b> le temps ralentit. <b><span class="nw">Kouign-amann</span> doré :</b> <span class="nw">fest-noz</span>, points ×2 !</p></li>
+          <li><canvas data-hat="gold" aria-hidden="true"></canvas><p>Atteins l’objectif pour gagner la coiffe : <b>bronze, argent, puis or</b>.</p></li>
+        </ul>
+        <button class="btn" id="btn-howto-ok" type="button" data-nav-default>C’est parti !</button>
+      </div>
     </div>
   </section>
 
   <!-- ============ CARNET DES PRODUITS ============ -->
   <section class="screen modal" id="screen-carnet" aria-label="Carnet des produits">
     <div class="panel carnet">
-      <header class="bar">
+      <header class="panel-head">
         <h2 class="panel-title">Carnet des produits</h2>
-        <button class="icon-btn" id="btn-carnet-close" type="button" aria-label="Fermer">
+        <button class="icon-btn small corner" id="btn-carnet-close" type="button" aria-label="Fermer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>
         </button>
       </header>
-      <p class="carnet-count" id="carnet-count"></p>
-      <div class="carnet-grid" id="carnet-grid"></div>
+      <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
+      <div class="panel-body">
+        <p class="carnet-count" id="carnet-count"></p>
+        <div class="carnet-grid" id="carnet-grid"></div>
+      </div>
     </div>
   </section>
+
+  <!-- aide des touches : visible seulement avec une télécommande ou un clavier -->
+  <div class="keys" id="keys" aria-hidden="true">
+    <span><i class="kc"><svg viewBox="0 0 24 24"><path d="M12 2l4 5h-8zM12 22l-4-5h8zM2 12l5-4v8zM22 12l-5-4v8z" fill="currentColor"/></svg></i>Choisir</span>
+    <span><i class="kc">OK</i>Valider</span>
+    <span><i class="kc"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -4)"/></svg></i>Retour</span>
+  </div>
 </div>
 
 <script src="js/core/util.js"></script>
+<script src="js/core/nav.js"></script>
 <script src="js/art/draw.js"></script>
+<script src="js/art/ornaments.js"></script>
 <script src="js/art/products.js"></script>
 <script src="js/art/ui-art.js"></script>
 <script src="js/art/scenes.js"></script>

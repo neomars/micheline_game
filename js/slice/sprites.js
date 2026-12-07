@@ -4,7 +4,8 @@
   const MG = window.MG;
   const D = MG.draw;
 
-  const SP = (MG.sprites = { R: 50, dpr: 1, css: 0, px: 0, map: {}, pool: [] });
+  const SP = (MG.sprites = { R: 50, dpr: 1, css: 0, px: 0, map: {}, raw: {}, pool: [] });
+  const HALO = '#fffaf0';
 
   /** (re)construit tous les sprites pour un rayon R (px CSS) et un DPR donnés */
   SP.build = function (R, dpr) {
@@ -13,6 +14,7 @@
     SP.css = Math.ceil(R * 2 * 1.32);
     SP.px = Math.ceil(SP.css * dpr);
     SP.map = {};
+    SP.raw = {};
     SP.pool.length = 0;
     MG.products.all.forEach((p) => {
       const c = document.createElement('canvas');
@@ -21,8 +23,16 @@
       ctx.translate(SP.px / 2, SP.px / 2);
       const k = ((R * dpr) / 100) * 1.08;
       ctx.scale(k, k);
+      ctx.filter = 'saturate(1.2) contrast(1.05)';       // couleurs plus franches, comme une affiche
       p.draw(ctx);
-      SP.map[p.id] = c;
+      ctx.filter = 'none';
+      SP.raw[p.id] = c;
+      // version « autocollant » : contour clair autour du dessin, pour les décors chargés
+      const h = document.createElement('canvas');
+      h.width = h.height = SP.px;
+      h.getContext('2d').drawImage(c, 0, 0);
+      D.halo(h, R * dpr * 0.075, HALO);
+      SP.map[p.id] = h;
     });
   };
 
@@ -61,7 +71,7 @@
     ctx.closePath();
     ctx.clip();
     ctx.rotate(rot);
-    ctx.drawImage(SP.map[id], -S / 2, -S / 2);
+    ctx.drawImage(SP.raw[id], -S / 2, -S / 2);
     ctx.restore();
 
     // la tranche : bande de chair claire, trait d'encre, reflet
@@ -92,6 +102,7 @@
     ctx.lineTo(nx * o - tx * L, ny * o - ty * L);
     ctx.stroke();
     ctx.restore();
+    D.halo(c, SP.R * dpr * 0.075, HALO);
     return c;
   };
 })();
