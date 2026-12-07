@@ -309,6 +309,25 @@ body.kb .hud-hint { display: block; }
 .toast span { font-family: var(--display); font-size: 1.3rem; }
 @keyframes toastIn { from { opacity: 0; transform: translateX(-1.2rem) scale(.85); } to { opacity: 1; transform: none; } }
 
+/* ♪ titre de l'air de cornemuse : petit ticket en bas de l'écran (en bas à gauche pendant la partie, pour laisser la place aux flèches) */
+.tune-tag {
+  position: absolute; left: 50%; bottom: calc(var(--my) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: .7rem; pointer-events: none;
+  background: var(--paper); border: .22rem solid var(--ink); border-radius: 99rem; padding: .3rem 1.3rem .3rem .45rem; box-shadow: 0 .25rem 0 var(--ink); max-width: calc(100vw - 2 * var(--mx));
+  animation: tuneIn .45s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.tune-tag i { display: grid; place-items: center; flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: var(--navy); color: var(--cream); font-style: normal; font-size: 1.25rem; line-height: 1; }
+.tune-tag div { display: flex; flex-direction: column; line-height: 1.1; text-align: left; min-width: 0; }
+.tune-tag span { font-family: var(--display); font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tune-tag b { font-family: var(--display); font-weight: 400; font-size: .78rem; color: var(--red); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tune-tag.out { transition: opacity .5s, transform .5s; opacity: 0; transform: translateX(-50%) translateY(.6rem); }
+body[data-screen="play"] .tune-tag { left: calc(var(--mx) + env(safe-area-inset-left, 0px)); transform: none; max-width: 22rem; }
+body[data-screen="play"] .tune-tag.out { transform: translateY(.6rem); }
+@keyframes tuneIn { from { opacity: 0; transform: translateX(-50%) translateY(.8rem); } to { opacity: 1; transform: translateX(-50%); } }
+body[data-screen="play"] .tune-tag { animation-name: tuneInPlay; }
+@keyframes tuneInPlay { from { opacity: 0; transform: translateY(.8rem); } to { opacity: 1; transform: none; } }
+/* en portrait, la flèche du bas prend le milieu du bas de l'écran : pas de place pour le ticket pendant la partie */
+@media (max-aspect-ratio: 1/1) { body[data-screen="play"] .tune-tag { display: none; } }
+
 /* ---------- panneaux : affiche à bandeau bleu, cadre cousu ---------- */
 .panel {
   --hs: 0 var(--sh) 0 var(--ink);
@@ -395,8 +414,21 @@ body[data-screen="play"] .keys { display: none; }
   .lv-play { font-size: 1.25rem; align-self: flex-start; margin-top: .2rem; }
   .level-card .lock { left: .5rem; right: auto; }
   .howto-list { grid-template-columns: 1fr; }
-  .goal-bar { width: 7.5rem; }
   .goal-txt { display: none; }
+}
+/* téléphones et écrans en portrait (tablettes comprises, où le texte est agrandi) : les deux plaques de l'interface de jeu
+   doivent tenir côte à côte, pause comprise, et le gros mot du bandeau ne doit pas dépasser de l'écran */
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .hud { gap: .5rem; }
+  .hud-left, .hud-right { min-width: 0; gap: .5rem; }
+  .hud-left { padding-right: .7rem; }
+  .hud-right { padding-left: .7rem; }
+  .avatar { width: 3.2rem; height: 3.2rem; }
+  .score { font-size: 2.2rem; }
+  .goal-bar { width: 5rem; }
+  .goal-txt { display: none; }
+  .hud-right .icon-btn { width: 2.7rem; height: 2.7rem; }
+  .banner-title { font-size: min(8rem, 17vw); }
 }
 @media (max-height: 560px) {
   :root { --sh: .4rem; }
@@ -443,5 +475,5 @@ body[data-screen="play"] .keys { display: none; }
 }
 @media (hover: none) { #stage { cursor: default; } }
 @media (prefers-reduced-motion: reduce) {
-  .screen.active, .panel, .bubble, .banner-title, .banner-sub, .toast { animation: none !important; }
+  .screen.active, .panel, .bubble, .banner-title, .banner-sub, .toast, .tune-tag { animation: none !important; }
 }

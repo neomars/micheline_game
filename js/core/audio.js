@@ -3,7 +3,7 @@
   'use strict';
   const MG = window.MG;
 
-  let ctx = null, master = null, sfxBus = null, musBus = null, noiseBuf = null, vibGain = null;
+  let ctx = null, master = null, sfxBus = null, musBus = null, noiseBuf = null;
   let muted = !!MG.store.get('muted', false);
   let unlocked = false;
 
@@ -21,7 +21,7 @@
       master.connect(comp);
       comp.connect(ctx.destination);
       sfxBus = ctx.createGain(); sfxBus.connect(master);
-      musBus = ctx.createGain(); musBus.gain.value = 0.6; musBus.connect(master);
+      musBus = ctx.createGain(); musBus.gain.value = 0.38; musBus.connect(master);
       const len = Math.floor(ctx.sampleRate * 1.2);
       noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0);
@@ -122,10 +122,10 @@
       [784, 988, 1175, 1568, 1976].forEach((f, i) => tone({ type: 'sine', f0: f, dur: 0.28, vol: 0.13, at: i * 0.055 }));
       noise({ type: 'highpass', f0: 5000, dur: 0.4, vol: 0.05, at: 0.05 });
     },
-    tick() { tone({ type: 'square', f0: 520, dur: 0.07, vol: 0.07 }); },
+    tick() { tone({ type: 'square', f0: 520, dur: 0.07, vol: 0.11 }); },
     go() { tone({ type: 'square', f0: 784, dur: 0.18, vol: 0.09 }); tone({ type: 'triangle', f0: 1175, dur: 0.22, vol: 0.12, at: 0.06 }); },
-    ui() { tone({ type: 'square', f0: 640, f1: 420, dur: 0.05, vol: 0.07 }); },
-    nav() { tone({ type: 'sine', f0: 920, f1: 780, dur: 0.045, vol: 0.06 }); },
+    ui() { tone({ type: 'square', f0: 640, f1: 420, dur: 0.05, vol: 0.11 }); },
+    nav() { tone({ type: 'sine', f0: 920, f1: 780, dur: 0.045, vol: 0.1 }); },
     star(i) { tone({ type: 'triangle', f0: 659 * Math.pow(2, ((i || 0) * 4) / 12), dur: 0.3, vol: 0.18 }); tone({ type: 'sine', f0: 1318 * Math.pow(2, ((i || 0) * 4) / 12), dur: 0.2, vol: 0.06, at: 0.02 }); },
     win() {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone({ type: 'square', f0: f, dur: 0.22, vol: 0.07, at: i * 0.12 }));
@@ -139,117 +139,250 @@
       });
     },
 
-    musicStart(bpm) { wantMusic = true; if (bpm) tempo = bpm; if (unlocked) startMusic(); },
+    /** lance la liste de lecture d'un écran ('menu', 'bronze', 'silver', 'gold') ; ne la relance pas si elle joue déjà */
+    musicStart(id) {
+      wantMusic = true;
+      const key = MG.tunes && MG.tunes.lists[id] ? id : 'menu';
+      const changed = key !== listId;
+      listId = key;
+      if (!unlocked) return;
+      if (!bag) startMusic(); else if (changed) restartList();
+    },
     musicStop() { wantMusic = false; stopMusic(); },
+    isMusicOn: () => !!bag,
   });
 
-  /* ---------- musique : gavotte inventée en ré dorien, biniou + bombarde de synthèse ---------- */
-  const MEL = ('74 74 77 79 81 81 79 77 | 76 76 79 81 83 81 79 76 | 74 74 77 79 81 84 83 81 | 79 77 76 77 74 0 74 0 |' +
-    ' 81 81 84 86 84 81 79 81 | 83 83 86 88 86 83 81 79 | 81 79 77 79 81 84 81 77 | 79 76 77 76 74 0 0 0')
-    .split(/[\s|]+/).filter(Boolean).map(Number);
-  const BASS = [38, 43, 38, 43, 45, 43, 45, 38];
-  let wantMusic = false, tempo = 108, step = 0, nextT = 0, timer = null, drone = null;
+  /* ---------- musique : airs de cornemuse synthétisés ----------
+     Le chalumeau (une anche double) joue la mélodie sans jamais s'arrêter ni changer de volume, comme sur une vraie cornemuse :
+     ce sont de petites notes d'agrément (coupures, doublés, grips…), glissées juste avant le temps, qui séparent les notes.
+     Trois bourdons (un grave, deux ténors), tous accordés sur le la grave du chalumeau, ronflent sous la mélodie.
+     Dans les niveaux, une grosse caisse et une caisse claire de bagad marquent la mesure.
+     Les airs et les listes de lecture sont dans tunes.js. */
+  const LA = 466.16;     // la grave du chalumeau : à peu près un si bémol, comme la plupart des cornemuses écossaises
+  // gamme naturelle du chalumeau (intervalles justes : le do# et le fa# sont un peu plus bas qu'au piano)
+  const RATIO = { G: 8 / 9, A: 1, B: 9 / 8, c: 5 / 4, d: 4 / 3, e: 3 / 2, f: 5 / 3, g: 16 / 9, a: 2 };
+  const LOOKAHEAD = 0.5;           // secondes planifiées à l'avance
+  const CHANTER_LEVEL = 0.2;
+  const GRACE_SEC = 0.024;         // durée d'une note d'agrément
 
-  function lead(f, t, dur) {
-    for (const det of [0, 5]) {
-      const osc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.value = f;
-      osc.detune.value = det;
-      if (vibGain) vibGain.connect(osc.detune);
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.value = 2300; lp.Q.value = 0.8;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.05, t + 0.02);
-      g.gain.setValueAtTime(0.04, t + dur * 0.7);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      osc.connect(lp); lp.connect(g); g.connect(musBus);
-      osc.start(t); osc.stop(t + dur + 0.03);
+  let wantMusic = false, listId = 'menu', timer = null, bag = null;
+  const lastSong = {};             // dernier air joué de chaque liste (pour changer d'air au retour)
+  const seq = { ti: 0, ni: 0, di: 0, t0: 0, eighth: 0.25, song: null, hits: [], prevSecs: 0, epoch: 0, drumVol: 0 };
+
+  /* ----- lecture de la notation ABC-lite (voir tunes.js) ----- */
+  const songCache = {};
+  function parseSong(id) {
+    if (songCache[id]) return songCache[id];
+    const def = MG.tunes && MG.tunes.songs[id];
+    if (!def) return null;
+    const src = Array.isArray(def.abc) ? def.abc.join(' ') : String(def.abc);
+    const re = /\{([^}]*)\}|([GABcdefgaz])(\d*)(\/(\d*))?|(\|)/g;
+    const notes = [], bars = [];
+    let t = 0, barAt = 0, grace = [], m;
+    while ((m = re.exec(src))) {
+      if (m[6]) { if (t > barAt) { bars.push({ t: barAt, len: t - barAt }); barAt = t; } continue; }
+      if (m[1] !== undefined) { grace = Array.from(m[1], (c) => RATIO[c]).filter(Boolean).map((r) => LA * r); continue; }
+      const d = (m[3] ? +m[3] : 1) / (m[4] ? (m[5] ? +m[5] : 2) : 1);
+      notes.push({ t, d, f: m[2] === 'z' ? 0 : LA * RATIO[m[2]], g: grace });
+      grace = []; t += d;
+    }
+    if (t > barAt) bars.push({ t: barAt, len: t - barAt });
+    return (songCache[id] = { def, notes, bars, total: t, drums: {} });
+  }
+
+  /* ----- percussions : placées d'après les barres de mesure de l'air ----- */
+  const PATTERN = {
+    '4/4': { main: [[0, 'k'], [2, 's'], [4, 'k'], [6, 's']], soft: [3, 7] },
+    '3/4': { main: [[0, 'k'], [2, 's'], [4, 's']], soft: [3, 5] },
+    '2/4': { main: [[0, 'k'], [2, 's']], soft: [3] },
+    '6/8': { main: [[0, 'k'], [3, 's']], soft: [2, 5] },
+  };
+  function drumHits(song, level) {
+    if (song.drums[level]) return song.drums[level];
+    const meter = song.def.meter, per = (meter[0] * 8) / meter[1], pat = PATTERN[meter[0] + '/' + meter[1]], bars = song.bars, hits = [];
+    if (pat && level > 0) {
+      let count = 0;
+      bars.forEach((b, i) => {
+        const full = Math.abs(b.len - per) < 1e-6;
+        // une mesure courte compte si elle complète la levée qui la suit, ou si c'est la dernière ; une levée n'a pas de temps fort
+        const completes = !full && i + 1 < bars.length && Math.abs(b.len + bars[i + 1].len - per) < 1e-6;
+        if (!(full || completes || i === bars.length - 1)) return;
+        count++;
+        pat.main.forEach(([off, k]) => { if (off < b.len - 1e-6) hits.push({ t: b.t + off, k }); });
+        if (level >= 2) pat.soft.forEach((off) => { if (off < b.len - 1e-6) hits.push({ t: b.t + off, k: 'g' }); });
+        if (level >= 3 && full && count % 4 === 0) for (let q = 0; q < 4; q++) hits.push({ t: b.t + per - 2 + q * 0.5, k: 'r' });
+      });
+    }
+    hits.sort((x, y) => x.t - y.t);
+    return (song.drums[level] = hits);
+  }
+  const DRUM_VOL = [0, 0.6, 0.85, 1];
+  function drum(kind, at) {
+    if (!bag || muted || !seq.drumVol) return;
+    const v = seq.drumVol, rel = at - ctx.currentTime, bus = bag.drums;
+    if (kind === 'k') {
+      tone({ type: 'sine', f0: 125, f1: 48, dur: 0.22, vol: 0.5 * v, attack: 0.004, at: rel, bus });
+    } else {
+      const s = kind === 's' ? 1 : kind === 'r' ? 0.5 : 0.28, dur = kind === 's' ? 0.13 : kind === 'r' ? 0.055 : 0.07;
+      noise({ type: 'bandpass', f0: 2100, q: 0.8, dur, vol: 0.34 * s * v, attack: 0.002, at: rel, bus });
+      if (kind === 's') tone({ type: 'triangle', f0: 210, f1: 130, dur: 0.07, vol: 0.14 * v, attack: 0.002, at: rel, bus });
     }
   }
-  function bass(f, t, dur) {
-    const osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.value = f;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.2, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(g); g.connect(musBus);
-    osc.start(t); osc.stop(t + dur + 0.03);
+
+  /* ----- le chalumeau et les bourdons ----- */
+  function reverbIR() {
+    const sr = ctx.sampleRate, len = Math.floor(sr * 0.9), buf = ctx.createBuffer(2, len, sr);
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      let lp = 0;
+      for (let i = 0; i < len; i++) {
+        lp += (Math.random() * 2 - 1 - lp) * 0.5;                  // bruit adouci, pour une salle sans aigus durs
+        d[i] = lp * Math.pow(1 - i / len, 2.6) * Math.min(1, i / 300);
+      }
+    }
+    return buf;
   }
-  function hat(t) {
-    const src = ctx.createBufferSource();
-    src.buffer = noiseBuf;
-    const f = ctx.createBiquadFilter();
-    f.type = 'highpass'; f.frequency.value = 7000;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.07, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
-    src.connect(f); f.connect(g); g.connect(musBus);
-    src.start(t, Math.random() * 0.5); src.stop(t + 0.06);
+
+  function buildBag() {
+    const t0 = ctx.currentTime, stops = [];
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t0);
+    out.gain.linearRampToValueAtTime(1, t0 + 0.6);
+    out.connect(musBus);
+    const send = ctx.createGain(); send.gain.value = 0.26;
+    const room = ctx.createConvolver(); room.buffer = reverbIR();
+    out.connect(send); send.connect(room); room.connect(musBus);
+
+    // chalumeau : deux anches un peu désaccordées (le « bagad »), filtrées pour le timbre nasillard
+    const mix = ctx.createGain(); mix.gain.value = 0.5;
+    const osc = [-5, 5].map((det) => {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth'; o.frequency.value = LA; o.detune.value = det;
+      o.connect(mix); o.start(); stops.push(o);
+      return o;
+    });
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 220;
+    const f1 = ctx.createBiquadFilter(); f1.type = 'peaking'; f1.frequency.value = 1150; f1.Q.value = 1.3; f1.gain.value = 7;
+    const f2 = ctx.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 2700; f2.Q.value = 1.8; f2.gain.value = 4;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4400; lp.Q.value = 0.4;
+    const gain = ctx.createGain(); gain.gain.value = 0.0001;
+    mix.connect(hp); hp.connect(f1); f1.connect(f2); f2.connect(lp); lp.connect(gain); gain.connect(out);
+
+    // bourdons : un grave (deux octaves sous le la du chalumeau) et deux ténors (une octave sous), légèrement désaccordés ;
+    // une anche simple (comme une clarinette) donne surtout des harmoniques impaires : une onde carrée, adoucie par un filtre
+    [[LA / 4, 0, 0.075, 520], [LA / 2, -3, 0.045, 1000], [LA / 2, 3, 0.045, 1000]].forEach(([f, det, v, cut]) => {
+      const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; o.detune.value = det;
+      const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = cut; flt.Q.value = 0.9;
+      const g = ctx.createGain(); g.gain.value = v;
+      o.connect(flt); flt.connect(g); g.connect(out); o.start(); stops.push(o);
+    });
+
+    const drums = ctx.createGain(); drums.gain.value = 1; drums.connect(out);
+    bag = { out, osc, gain, drums, stops };
   }
-  function kick(t) {
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(135, t);
-    osc.frequency.exponentialRampToValueAtTime(45, t + 0.12);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.3, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-    osc.connect(g); g.connect(musBus);
-    osc.start(t); osc.stop(t + 0.2);
+
+  function setPitch(f, t) { for (const o of bag.osc) o.frequency.setTargetAtTime(f, t, 0.0025); }
+
+  function playNote(n, at, secs) {
+    const g = bag.gain.gain;
+    if (!n.f) { g.setTargetAtTime(0.0001, at, 0.012); seq.prevSecs = 0; return; }
+    const ng = n.g.length;
+    const gd = ng ? Math.min(GRACE_SEC, ((seq.prevSecs || 0.3) * 0.42) / ng) : 0;
+    let t = at - ng * gd;
+    // les notes d'agrément précèdent le temps, puis la note tombe pile dessus
+    g.setTargetAtTime(CHANTER_LEVEL * (0.86 + 0.14 * ((n.f / LA - 0.89) / 1.11)), t - 0.003, 0.006);
+    for (let i = 0; i < ng; i++, t += gd) setPitch(n.g[i], t);
+    setPitch(n.f, at);
+    seq.prevSecs = secs;
+  }
+
+  /* ----- le séquenceur : liste de lecture -> notes planifiées à l'avance ----- */
+  function loadSong(i, at) {
+    const list = MG.tunes.lists[listId];
+    for (let k = 0; k < list.songs.length; k++) {
+      const idx = (i + k) % list.songs.length, [id, bpm] = list.songs[idx], S = parseSong(id);
+      if (!S) continue;
+      seq.ti = idx; seq.song = S; seq.t0 = at; seq.ni = 0; seq.di = 0; seq.prevSecs = 0;
+      seq.eighth = 60 / ((bpm || S.def.bpm) * (S.def.meter[1] === 8 ? 3 : 2));
+      seq.drumVol = DRUM_VOL[list.drums] || 0;
+      seq.hits = drumHits(S, list.drums);
+      lastSong[listId] = idx;
+      announce(id, at);
+      return true;
+    }
+    return false;
+  }
+
+  function announce(id, at) {
+    const def = MG.tunes.songs[id], epoch = seq.epoch;
+    setTimeout(() => { if (bag && epoch === seq.epoch) MG.bus.emit('tune', { id, title: def.title, sub: def.sub }); }, Math.max(0, (at - ctx.currentTime) * 1000));
+  }
+
+  function pump(until) {
+    for (let guard = 0; guard < 800 && seq.song; guard++) {
+      const S = seq.song;
+      const tn = seq.ni < S.notes.length ? seq.t0 + S.notes[seq.ni].t * seq.eighth : Infinity;
+      const th = seq.di < seq.hits.length ? seq.t0 + seq.hits[seq.di].t * seq.eighth : Infinity;
+      if (tn === Infinity && th === Infinity) {                   // fin de l'air : on enchaîne avec le suivant de la liste
+        if (!loadSong(seq.ti + 1, seq.t0 + S.total * seq.eighth)) { seq.song = null; return; }
+        continue;
+      }
+      const first = Math.min(tn, th), now = ctx.currentTime;
+      if (first < now - 0.05) { seq.t0 += now + 0.03 - first; continue; }   // le navigateur a été figé un moment : on décale la suite
+      if (first >= until) return;
+      if (tn <= th) {
+        const n = S.notes[seq.ni++];
+        playNote(n, tn, n.d * seq.eighth);
+      } else {
+        drum(seq.hits[seq.di++].k, th);
+      }
+    }
   }
 
   function schedule() {
-    if (!ctx || ctx.state !== 'running') return;
-    const spb = 60 / tempo / 2;
-    if (nextT < ctx.currentTime - 0.5) nextT = ctx.currentTime + 0.05;
-    while (nextT < ctx.currentTime + 0.3) {
-      if (!muted) {
-        const bar = (step / 8) | 0, k = step % 8, m = MEL[step];
-        if (m) lead(mtof(m), nextT, spb * 0.94);
-        if (k === 0) bass(mtof(BASS[bar]), nextT, spb * 3.6);
-        if (k === 4) bass(mtof(BASS[bar] + 7), nextT, spb * 3.2);
-        if (k % 2 === 1) hat(nextT);
-        if (k === 0 || k === 4) kick(nextT);
-      }
-      nextT += spb;
-      step = (step + 1) % MEL.length;
-    }
+    if (ctx && bag && ctx.state === 'running') pump(ctx.currentTime + LOOKAHEAD);
+  }
+
+  function startIndex() {
+    const n = MG.tunes.lists[listId].songs.length, last = lastSong[listId];
+    return last === undefined ? 0 : (last + 1) % n;      // au retour sur un écran, on change d'air
   }
 
   function startMusic() {
-    if (!ensure() || timer) return;
-    if (!vibGain) {
-      const lfo = ctx.createOscillator();
-      lfo.frequency.value = 5.2;
-      vibGain = ctx.createGain();
-      vibGain.gain.value = 9;
-      lfo.connect(vibGain);
-      lfo.start();
-    }
-    // bourdon du biniou
-    drone = [];
-    for (const f of [73.42, 110]) {
-      const o = ctx.createOscillator();
-      o.type = 'sawtooth'; o.frequency.value = f;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320;
-      const g = ctx.createGain(); g.gain.value = 0.05;
-      o.connect(lp); lp.connect(g); g.connect(musBus);
-      o.start();
-      drone.push(o);
-    }
-    step = 0;
-    nextT = ctx.currentTime + 0.1;
-    timer = setInterval(schedule, 80);
+    if (!ensure() || bag || !MG.tunes) return;
+    buildBag();
+    seq.epoch++;
+    if (!loadSong(startIndex(), ctx.currentTime + 0.2)) { stopMusic(); return; }
+    timer = setInterval(schedule, 100);
+    schedule();
+  }
+
+  /** change de liste : on coupe proprement les notes déjà planifiées et on repart du premier air de la nouvelle liste */
+  function restartList() {
+    const now = ctx.currentTime;
+    seq.epoch++;
+    bag.osc.forEach((o) => o.frequency.cancelScheduledValues(now));
+    bag.gain.gain.cancelScheduledValues(now);
+    bag.gain.gain.setTargetAtTime(0.0001, now, 0.03);
+    bag.drums.gain.cancelScheduledValues(now);
+    bag.drums.gain.setTargetAtTime(0, now, 0.02);
+    bag.drums.gain.setTargetAtTime(1, now + 0.3, 0.02);
+    if (!loadSong(startIndex(), now + 0.35)) stopMusic();
   }
 
   function stopMusic() {
     if (timer) { clearInterval(timer); timer = null; }
-    if (drone) { drone.forEach((o) => { try { o.stop(); } catch (e) { /* déjà arrêté */ } }); drone = null; }
+    seq.song = null; seq.epoch++;
+    if (!bag) return;
+    const b = bag; bag = null;
+    const now = ctx.currentTime;
+    b.out.gain.cancelScheduledValues(now);
+    b.out.gain.setTargetAtTime(0.0001, now, 0.1);
+    setTimeout(() => { b.stops.forEach((o) => { try { o.stop(); } catch (e) { /* déjà arrêté */ } }); try { b.out.disconnect(); } catch (e) { /* déjà détaché */ } }, 900);
   }
+
+  // outils de test : rendu hors ligne et vérification des partitions
+  A._debug = { parseSong, drumHits, pump, seq, RATIO, LA, get bag() { return bag; }, get listId() { return listId; }, get ctx() { return ctx; } };
 
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
