@@ -141,6 +141,26 @@
       });
     },
 
+    /* ---------- Galett'Breizh (jeu 2) ---------- */
+    // un morceau de tranche s'enfonce sous les pieds de Micheline (j = 0..3 : un peu plus aigu à chaque pas)
+    step(j) { const k = Math.pow(2, ((j || 0) * 2) / 12); tone({ type: 'triangle', f0: 330 * k, f1: 190 * k, dur: 0.07, vol: 0.09 }); noise({ type: 'lowpass', f0: 1800, f1: 500, q: 0.7, dur: 0.05, vol: 0.07 }); },
+    fall() { noise({ type: 'bandpass', f0: 1500, f1: 380, q: 1, dur: 0.24, vol: 0.12, attack: 0.02 }); tone({ type: 'sine', f0: 520, f1: 150, dur: 0.22, vol: 0.09 }); },
+    thud() { tone({ type: 'sine', f0: 150, f1: 55, dur: 0.16, vol: 0.34 }); noise({ type: 'lowpass', f0: 900, f1: 180, q: 0.8, dur: 0.12, vol: 0.2 }); },
+    plate() {
+      tone({ type: 'sine', f0: 150, f1: 60, dur: 0.18, vol: 0.3 });
+      [1568, 2093, 2637].forEach((f, i) => tone({ type: 'sine', f0: f * rnd(0.995, 1.005), dur: 0.3 - i * 0.05, vol: 0.1 - i * 0.02, at: 0.03 + i * 0.012 }));
+    },
+    splat() { noise({ type: 'bandpass', f0: 1000, f1: 240, q: 1.3, dur: 0.2, vol: 0.32 }); tone({ type: 'sine', f0: 260, f1: 70, dur: 0.16, vol: 0.26 }); tone({ type: 'triangle', f0: 880, f1: 1500, dur: 0.06, vol: 0.08, at: 0.05 }); },
+    pepper() { noise({ type: 'highpass', f0: 3200, f1: 1400, q: 0.6, dur: 0.32, vol: 0.2, attack: 0.04 }); noise({ type: 'bandpass', f0: 900, f1: 500, q: 0.8, dur: 0.24, vol: 0.1, attack: 0.03 }); },
+    stun() { [0, 1, 2].forEach((i) => tone({ type: 'triangle', f0: 740 + (i % 2) * 220, f1: 880 + (i % 2) * 220, dur: 0.1, vol: 0.12, at: 0.08 + i * 0.1 })); },
+    empty() { tone({ type: 'square', f0: 190, f1: 140, dur: 0.09, vol: 0.1 }); },
+    hurt() {
+      tone({ type: 'sawtooth', f0: 520, f1: 120, dur: 0.55, vol: 0.2 });
+      tone({ type: 'triangle', f0: 330, f1: 90, dur: 0.6, vol: 0.2, at: 0.04 });
+      noise({ type: 'lowpass', f0: 1200, f1: 200, q: 0.7, dur: 0.25, vol: 0.2 });
+    },
+    bonus() { [880, 1109, 1319, 1760, 2217].forEach((f, i) => tone({ type: 'triangle', f0: f, dur: 0.18, vol: 0.14, at: i * 0.05 })); tone({ type: 'sine', f0: 2637, dur: 0.35, vol: 0.07, at: 0.22 }); },
+
     /** lance la liste de lecture d'un écran ('menu', 'bronze', 'silver', 'gold') ; ne la relance pas si elle joue déjà */
     musicStart(id) {
       wantMusic = true;

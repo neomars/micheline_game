@@ -112,6 +112,7 @@
 
     /** menus : produits qui volent doucement derrière l'interface */
     attract(sceneId) {
+      this.ext = null;
       this.level = null;
       this.reset();
       this.mode = 'attract';
@@ -121,6 +122,7 @@
 
     /** lance un niveau */
     start(level) {
+      this.ext = null;
       this.level = level;
       this.reset();
       this.setScene(level.scene);
@@ -140,7 +142,13 @@
     pause() { if (this.mode === 'play' || this.mode === 'ready') this.paused = true; }
     resume() { this.paused = false; this._last = 0; }
 
-    _emit(name, a, b, c, d) { const h = this.hooks[name]; if (h) h(a, b, c, d); }
+    /* une erreur dans l'interface (HUD, bandeau…) ne doit jamais interrompre la logique du jeu : sans cela, une vie perdue dont l'affichage
+       plantait laissait la partie en cours avec zéro vie, au lieu de la terminer */
+    _emit(name, a, b, c, d) {
+      const h = this.hooks[name];
+      if (!h) return;
+      try { h(a, b, c, d); } catch (err) { if (!this._hookWarned) { this._hookWarned = true; console.error('Erreur dans l’interface (' + name + ')', err); } }
+    }
 
     _progress() {
       const lv = this.level;
@@ -201,6 +209,7 @@
           return g;
         });
       }
+      if (this.ext) this.ext.onResize();                    // jeu 2 : la grille se recalcule aussi (taille de l'écran, hauteur de l'interface)
     }
 
     /** zone (0 haut, 1 droite, 2 bas, 3 gauche) d'un point : deux diagonales, quatre parts de même surface */
@@ -631,8 +640,11 @@
       this._last = ts;
       if (document.hidden) return;
       try {
-        if (!this.paused) this.update(dt);
-        this.render();
+        if (this.ext) this.ext.frame(dt);                 // jeu 2 (Galett'Breizh) : il met à jour et dessine sur ce même canevas
+        else {
+          if (!this.paused) this.update(dt);
+          this.render();
+        }
       } catch (err) {
         if (!this._warned) { this._warned = true; console.error('Erreur dans la boucle de jeu', err); }
       }

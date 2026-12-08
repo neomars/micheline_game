@@ -5,7 +5,7 @@ Un jeu vidéo **deux-en-un**, tout en **affiche bretonne** (encre bleu marine, p
 | | Jeu | État |
 |---|---|---|
 | 1 | **Tranch’Breizh** — un jeu de coupe façon *Fruit Ninja*, où les fruits sont remplacés par des produits bretons | jouable |
-| 2 | à venir (la carte « Bientôt… » de l’accueil l’attend) | – |
+| 2 | **Galett’Breizh** — un jeu de plateformes façon *BurgerTime* (1982), où les burgers sont des galettes | jouable |
 
 ## Tranch’Breizh
 
@@ -74,6 +74,40 @@ Le jeu est une page web statique : aucun serveur, aucune compilation. Il s’ada
 - Pour **prévisualiser le mode télé sur un ordinateur**, ajouter `?tv` à l’adresse : `index.html?tv` (ou `http://localhost:8000/?tv`). Les flèches du clavier jouent alors le rôle du pavé directionnel de la télécommande.
 - Les touches Retour (`Échap`, `Retour arrière`, `BrowserBack`, code Android 4), Sélection (`Entrée`, code 23) et Lecture/Pause sont reconnues.
 - Non testé sur un vrai téléviseur : le plus simple est de l’ouvrir dans le navigateur Silk, ou de l’emballer dans une application WebView.
+
+## Galett’Breizh
+
+Un jeu de plateformes façon **BurgerTime** (1982), où les burgers sont des **galettes bretonnes**. Micheline, cheffe crêpière, court sur les planchers et grimpe aux échelles pour **servir des galettes** : chaque galette est une pile de quatre couches (ou cinq au Mont-Saint-Michel) posées sur des étages différents, qu’il faut faire tomber, étage par étage, jusqu’à leur assiette. Des ennemis la poursuivent.
+
+- **Les couches** (de haut en bas) : l’**œuf**, le **fromage râpé**, le **jambon** et la **galette de blé noir** (sur certaines piles, une *galette repliée* tient lieu de couvercle à la place de l’œuf). Chaque couche est découpée en quatre morceaux : quand Micheline les a **tous foulés** en passant dessus, la couche **tombe d’un étage**. Si elle tombe sur la couche du dessous, celle-ci tombe aussi (la pile se tasse d’un coup) ; la dernière arrive sur l’assiette. Quand toutes les couches de toutes les galettes sont sur leurs assiettes, la manche est gagnée.
+- **Le poivre** : Micheline a un pot de poivre (**3 coups** au départ de chaque manche, 9 au plus). Un coup lancé devant elle (en haut ou en bas quand elle est sur une échelle) **assomme** les ennemis touchés pendant quelques secondes (« Atchoum ! ») : on peut les dépasser, ou les laisser sous une couche qui tombe.
+- **Les ennemis** : la **saucisse** (la plus tenace : elle fonce droit sur Micheline), le **crabe** (un peu plus lent, il change souvent de chemin) et le **goéland** (le plus rapide et le plus imprévisible). Ils arrivent un par un, par le coin du haut le plus éloigné de Micheline (jamais sous son nez), et la suivent par le plus court chemin. Au premier tour, elle court environ une fois et demie plus vite qu’eux, à plat comme sur les échelles ; aux tours suivants ils la rattrapent peu à peu, jusqu’à l’égaler sur le plat (les plus rapides, après quelques tours). Un contact coûte une **vie** ; Micheline repart du bas, les ennemis du haut, mais les couches déjà tombées restent où elles sont.
+- **Écraser** : une couche qui tombe sur un ennemi l’**écrase** (200 points, davantage si plusieurs d’un coup). Il revient quelques secondes plus tard.
+- **Bonus** : de temps en temps un objet apparaît sur un plancher et disparaît au bout de 11 s : un *pot de poivre* (+3 coups), une *bolée de cidre* (+1 coup) ou un *kouign-amann* (1 000 points).
+- **Points** : 30 par couche qui tombe, 100 par couche qui arrive sur l’assiette, 500 par galette servie, 1 000 pour finir la manche plus un bonus de temps (jusqu’à 1 200 points pour une manche terminée très vite).
+- **Trois vies** (trois coiffes) et jusqu’à **3 étoiles** : autant d’étoiles que de vies gardées.
+
+### Les lieux et les tours
+
+| Coiffe | Lieu | Galettes | Ennemis |
+|---|---|---|---|
+| **Bronze** | **Cancale** : les tables à huîtres | 3 | 2 (saucisse, crabe) |
+| **Argent** | **Saint-Malo** : les remparts, des échelles en quinconce | 4 | 3 (et le goéland) |
+| **Or** | **Mont-Saint-Michel** : la silhouette en pyramide, deux galettes à cinq couches | 4 | 4 |
+
+Chaque victoire débloque le lieu suivant. Après le Mont-Saint-Michel, **Niveau suivant** refait le tour de Bretagne en plus dur (« tour 2 », « tour 3 »…) : un ennemi de plus par tour (six au plus), un peu plus vite, assommés moins longtemps et revenant plus vite après avoir été écrasés. Les scores, étoiles et lieux débloqués sont sauvegardés dans le navigateur, comme ceux du jeu 1.
+
+### Commandes
+
+| Action | Télécommande Fire TV | Clavier | Tactile |
+|---|---|---|---|
+| Se déplacer, monter, descendre | ↑ → ↓ ← du pavé directionnel (**les tenir enfoncées**) | flèches (ou `W` `D` `S` `A` — `Z` `D` `S` `Q` en AZERTY) | croix de direction à l’écran |
+| Poivre | Sélection (rond du milieu) | `Entrée` ou `Espace` | bouton rouge **Poivre** |
+| Pause | Retour, Menu ou Lecture/Pause | `Échap`, `Retour arrière` ou `P` | bouton ⏸ |
+
+Pour monter ou descendre, il suffit d’appuyer sur ↑ ou ↓ à côté d’une échelle : Micheline y est attirée. Un appui très bref avance quand même d’un demi-pas (certaines télécommandes envoient « appuyé » et « relâché » d’un coup). Sur un écran tactile sans clavier, la **croix de direction** (on peut glisser le doigt d’une flèche à l’autre) et le bouton **Poivre** s’affichent de part et d’autre de la grille ; en portrait, la grille est plus petite : le jeu le suggère une fois, la tourner en paysage est plus confortable.
+
+**Régler Galett’Breizh** : les dispositions (planchers, échelles, piles, départ) sont dans `DEFS` en haut de `js/galette/levels.js`, la montée en difficulté d’un tour à l’autre (nombre d’ennemis, vitesse, durée de l’étourdissement) dans `G.round`, et les réglages de jeu (vitesses, poivre, points, vies, délais d’arrivée des ennemis) dans la table `CFG` de `js/galette/game.js`. `node tools/simulate-galette.js` vérifie les dispositions puis fait jouer un robot (qui marche sur les galettes et lance du poivre, mais ne fuit pas) : victoires, durée, vies restantes, score. Ses résultats sont un plancher pour un joueur attentif ; avec `ENEMIES=0`, un niveau qu’il ne finit pas est cassé.
 
 ## La musique : de vrais enregistrements
 
@@ -155,7 +189,7 @@ Aucune installation, aucune dépendance, aucune étape de compilation : ouvrir *
 python3 -m http.server 8000   # puis http://localhost:8000
 ```
 
-L’affichage s’adapte à la télé, à l’ordinateur, à la tablette et au téléphone (portrait et paysage).
+L’affichage s’adapte à la télé, à l’ordinateur, à la tablette et au téléphone (portrait et paysage), y compris dans une fenêtre étroite et haute comme le panneau latéral d’une visionneuse. Les boutons d’une fenêtre (« Rejouer », « Menu », « C’est parti ! ») sont dans un pied fixe toujours visible, même quand le contenu défile, et la navigation au clavier ne fait défiler que les listes prévues pour, jamais la page (et, dans une fenêtre dont le texte déborde, ↑ et ↓ le font défiler à la télécommande quand il n’y a plus de bouton dans cette direction) : on ne peut donc pas se retrouver sans bouton pour quitter l’écran de fin.
 
 ## Comment c’est fait
 
@@ -180,18 +214,23 @@ js/slice/sprites.js   produits pré-dessinés + moitiés tranchées
 js/slice/levels.js    les trois niveaux (objectif, rythme, produits, dangers)
 js/slice/endless.js   le mode infini : étapes, difficulté, événements surprise, rangs
 js/slice/game.js      le moteur de Tranch’Breizh (zones, touches, combos, vies, bonus)
-js/ui.js              écrans, HUD, progression, carnet, clavier et télécommande
+js/galette/levels.js  Galett’Breizh : les trois dispositions (planchers, échelles, piles), le graphe de déplacement, les tours de plus en plus durs
+js/galette/art.js     Galett’Breizh : dessins (planchers, échelles, couches de galette, assiettes, poivre, Micheline cheffe, ennemis)
+js/galette/game.js    le moteur de Galett’Breizh (marche et échelles, chute des couches, ennemis, poivre, bonus, vies)
+js/ui.js              écrans, HUD, progression, carnet, clavier, télécommande et commandes tactiles
 js/main.js            démarrage
 tools/gallery.html    galerie de développement : tous les dessins sur une page
 tools/simulate-endless.js  joueurs virtuels pour régler la difficulté du mode infini (Node + Playwright)
+tools/simulate-galette.js   robot de test de Galett’Breizh : vérifie les niveaux et mesure la difficulté (Node + Playwright)
+tools/galette-bot.js        le robot lui-même (injecté dans la page par simulate-galette.js)
 tools/make-music.py   prépare music/ : téléchargement, découpe, volume, MP3, crédits (voir « La musique »)
 tools/music-sources.json  les pistes : sources, licences, découpe, listes de lecture
 music/                les pistes MP3 et CREDITS.md (auteurs et licences)
 ```
 
-### Ajouter le second jeu
+### Comment les deux jeux se partagent l’écran
 
-L’accueil (`#screen-hub` dans `index.html`) contient déjà la carte « Jeu 2 — Bientôt… ». Pour la brancher : remplacer la carte verrouillée par un `<button>` comme celle du jeu 1, puis ajouter un écran et un moteur sous `js/<nom-du-jeu>/`. Le décor, le son, le stockage (`MG.store`), la navigation à la télécommande (`MG.nav` : tout `<button>` ou élément `data-nav` d’un écran est atteignable aux flèches) et les outils de dessin sont partagés.
+Les deux jeux utilisent **le même canevas** (`#stage`), le même décor, le même son et les mêmes menus. Le moteur de Tranch’Breizh (`SliceGame`) en est propriétaire et peut déléguer l’image à un autre moteur : quand `game.ext` est renseigné (c’est ce que fait `ui.js` au lancement d’une manche de Galett’Breizh), `SliceGame` lui passe la main à chaque image (`ext.frame(dt)`) et à chaque changement de taille (`ext.onResize()`), puis reprend la main quand `ext` redevient nul. Un troisième jeu se branche de la même façon : une carte `<button>` dans `#screen-hub` (`index.html`), un dossier `js/<nom-du-jeu>/` avec un moteur qui expose `frame`, `onResize`, `setKey`, `pause`/`resume` et des rappels (`onScore`, `onLives`, `onEnd`…) que `ui.js` branche sur le HUD. Le stockage (`MG.store`), la navigation à la télécommande (`MG.nav` : tout `<button>` ou élément `data-nav` d’un écran est atteignable aux flèches) et les outils de dessin sont partagés.
 
 ## Crédits
 

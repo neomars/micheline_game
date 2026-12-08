@@ -71,10 +71,30 @@
   const embedded = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
   const mayFocus = () => !embedded || !navigator.userActivation || navigator.userActivation.hasBeenActive;
 
+  /* On ne fait défiler que les zones prévues pour (corps de fenêtre, liste de niveaux, carnet), jamais la page elle-même :
+     « scrollIntoView » faisait aussi défiler #app (masqué, mais défilable par programme) dès qu'un contenu dépassait de l'écran,
+     et toute l'interface se retrouvait décalée, titre et boutons hors de l'écran. */
+  function reveal(el) {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const oy = getComputedStyle(p).overflowY;
+      if (p.id === 'app' || (oy !== 'auto' && oy !== 'scroll') || p.scrollHeight <= p.clientHeight + 1) continue;
+      const a = el.getBoundingClientRect(), b = p.getBoundingClientRect();
+      if (a.top < b.top) p.scrollTop -= b.top - a.top + 6;
+      else if (a.bottom > b.bottom) p.scrollTop += a.bottom - b.bottom + 6;
+    }
+  }
+  // et si quelque chose d'autre (touche Tab du navigateur, par exemple) fait défiler la page, on la remet en place
+  const app = document.getElementById('app');
+  const pinPage = () => {
+    [document.scrollingElement, document.documentElement, document.body, app].forEach((e) => { if (e && (e.scrollTop || e.scrollLeft)) { e.scrollTop = 0; e.scrollLeft = 0; } });
+  };
+  if (app) app.addEventListener('scroll', pinPage);
+  window.addEventListener('scroll', pinPage);
+
   function focus(el) {
     if (!el || !mayFocus()) return;
     try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
-    if (el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* ignoré */ } }
+    try { reveal(el); } catch (e) { /* ignoré */ }
   }
 
   /** met le focus sur le bouton par défaut de l'écran ou de la fenêtre au premier plan */
@@ -87,12 +107,23 @@
     return el;
   }
 
-  /** déplace le focus vers le bouton le plus proche dans la direction donnée ; vrai si le focus a bougé */
+  /* Dans une fenêtre dont le corps déborde (petit écran, marges de télévision), ↑ et ↓ le font défiler quand il n'y a plus
+     de bouton dans cette direction : sans cela, à la télécommande, on ne pourrait pas lire ce qui est caché. */
+  function scrollBody(sc, dir) {
+    if ((dir !== 'up' && dir !== 'down') || !sc.classList.contains('modal')) return false;
+    const pb = sc.querySelector('.panel-body');
+    if (!pb || pb.scrollHeight <= pb.clientHeight + 1) return false;
+    const before = pb.scrollTop;
+    pb.scrollTop += (dir === 'down' ? 1 : -1) * Math.max(48, pb.clientHeight * 0.6);
+    return pb.scrollTop !== before;
+  }
+
+  /** déplace le focus vers le bouton le plus proche dans la direction donnée ; vrai si le focus a bougé (ou si le corps de la fenêtre a défilé) */
   function move(dir) {
     const sc = scope();
     if (!sc) return false;
     const list = candidates(sc);
-    if (!list.length) return false;
+    if (!list.length) return scrollBody(sc, dir);
     const cur = document.activeElement;
     if (!cur || list.indexOf(cur) < 0) { focus(pickDefault(sc, list)); if (MG.audio && MG.audio.nav) MG.audio.nav(); return true; }
     const dx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0, dy = dir === 'up' ? -1 : dir === 'down' ? 1 : 0;
@@ -121,7 +152,7 @@
       return found;
     };
     const best = pick(true, true) || pick(true, false) || pick(false, false);
-    if (!best) return false;
+    if (!best) return scrollBody(sc, dir);
     focus(best);
     if (MG.audio && MG.audio.nav) MG.audio.nav();
     return true;
