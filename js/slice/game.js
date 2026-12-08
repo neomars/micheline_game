@@ -140,7 +140,13 @@
     pause() { if (this.mode === 'play' || this.mode === 'ready') this.paused = true; }
     resume() { this.paused = false; this._last = 0; }
 
-    _emit(name, a, b, c, d) { const h = this.hooks[name]; if (h) h(a, b, c, d); }
+    /* une erreur dans l'interface (HUD, bandeau…) ne doit jamais interrompre la logique du jeu : sans cela, une vie perdue dont l'affichage
+       plantait laissait la partie en cours avec zéro vie, au lieu de la terminer */
+    _emit(name, a, b, c, d) {
+      const h = this.hooks[name];
+      if (!h) return;
+      try { h(a, b, c, d); } catch (err) { if (!this._hookWarned) { this._hookWarned = true; console.error('Erreur dans l’interface (' + name + ')', err); } }
+    }
 
     _progress() {
       const lv = this.level;

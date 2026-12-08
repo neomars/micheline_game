@@ -155,7 +155,7 @@ Aucune installation, aucune dépendance, aucune étape de compilation : ouvrir *
 python3 -m http.server 8000   # puis http://localhost:8000
 ```
 
-L’affichage s’adapte à la télé, à l’ordinateur, à la tablette et au téléphone (portrait et paysage).
+L’affichage s’adapte à la télé, à l’ordinateur, à la tablette et au téléphone (portrait et paysage), y compris dans une fenêtre étroite et haute comme le panneau latéral d’une visionneuse. Les boutons d’une fenêtre (« Rejouer », « Menu », « C’est parti ! ») sont dans un pied fixe toujours visible, même quand le contenu défile, et la navigation au clavier ne fait défiler que les listes prévues pour, jamais la page (et, dans une fenêtre dont le texte déborde, ↑ et ↓ le font défiler à la télécommande quand il n’y a plus de bouton dans cette direction) : on ne peut donc pas se retrouver sans bouton pour quitter l’écran de fin.
 
 ## Comment c’est fait
 

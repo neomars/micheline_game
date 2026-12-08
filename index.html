@@ -118,7 +118,7 @@
 
   <!-- ============ RÉSULTAT ============ -->
   <section class="screen modal" id="screen-result" aria-label="Résultat">
-    <div class="panel result">
+    <div class="panel result has-foot">
       <header class="panel-head"><h2 class="panel-title res-title" id="res-title">Bravo !</h2></header>
       <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
       <div class="panel-body">
@@ -126,18 +126,18 @@
         <p class="res-sub" id="res-sub"></p>
         <div class="stars" id="res-stars" aria-label="Étoiles obtenues"></div>
         <dl class="stats" id="res-stats"></dl>
-        <div class="btns">
-          <button class="btn" id="btn-next" type="button">Niveau suivant</button>
-          <button class="btn alt" id="btn-again" type="button">Rejouer</button>
-          <button class="btn alt" id="btn-menu" type="button">Menu</button>
-        </div>
       </div>
+      <footer class="panel-foot">
+        <button class="btn" id="btn-next" type="button">Niveau suivant</button>
+        <button class="btn alt" id="btn-again" type="button">Rejouer</button>
+        <button class="btn alt" id="btn-menu" type="button">Menu</button>
+      </footer>
     </div>
   </section>
 
   <!-- ============ COMMENT JOUER ============ -->
   <section class="screen modal" id="screen-howto" aria-label="Comment jouer">
-    <div class="panel howto">
+    <div class="panel howto has-foot">
       <header class="panel-head"><h2 class="panel-title">Comment jouer ?</h2></header>
       <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
       <div class="panel-body">
@@ -150,8 +150,10 @@
           <li><canvas data-hat="gold" aria-hidden="true"></canvas><p>Atteins l’objectif pour gagner la coiffe : <b>bronze, argent, puis or</b>.</p></li>
           <li class="wide"><canvas data-icon="endless" aria-hidden="true"></canvas><p><b>Mode infini</b> (bouton en haut) : pas d’objectif, tiens le plus longtemps possible ! Le lieu change à chaque étape et un fest-noz la conclut. Surprises : <b>pluie de crêpes</b>, <b>zone ×2</b>, <b>brume</b>, <b>banc d’oursins</b>.</p></li>
         </ul>
-        <button class="btn" id="btn-howto-ok" type="button" data-nav-default>C’est parti !</button>
       </div>
+      <footer class="panel-foot">
+        <button class="btn" id="btn-howto-ok" type="button" data-nav-default>C’est parti !</button>
+      </footer>
     </div>
   </section>
 

@@ -431,6 +431,8 @@
      Résultat
      ====================================================================== */
   const fmtTime = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  /** hauteur (en rem) de la coiffe de l'écran de fin : plus petite sur les écrans bas, étroits ou en portrait, pour que tout tienne */
+  const resHatRem = () => (window.innerHeight < 560 ? 5.2 : window.matchMedia('(max-width: 760px), (max-aspect-ratio: 1/1)').matches ? 5.4 : 8);
 
   /** fin d'une partie infinie : pas de victoire ni d'étoiles, mais l'étape atteinte, le rang et le record */
   function showEndlessResult(res) {
@@ -440,12 +442,12 @@
     progress.endlessStage = Math.max(progress.endlessStage || 0, res.stage);
     save();
     const title = $('#res-title');
-    title.textContent = fresh ? 'Nouveau record !' : 'Fin de partie';
+    title.textContent = fresh ? 'Nouveau record\u00a0!' : 'Fin de partie';
     title.style.color = fresh ? '#ffc928' : '#fff1cf';
     $('#res-sub').textContent = 'Étape ' + res.stage + ', ' + res.place + '. Rang : ' + res.rank + '. ' +
       (fresh ? 'Ton ancien record était de ' + prev + '.' : res.score > prev ? 'Premier record enregistré !' : 'Record : ' + prev + ' points.');
     const R = rem();
-    const hh = Math.round((window.innerHeight < 560 ? 5.2 : 8) * R);
+    const hh = Math.round(resHatRem() * R);
     D.paintInto($('#res-hat'), Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.tier, { t: 1 }));
     $('#res-stats').innerHTML =
       '<div class="stat"><b>' + res.score + '</b><span>Score</span></div>' +
@@ -472,7 +474,7 @@
     }
     save();
 
-    $('#res-title').textContent = res.win ? 'Bravo !' : 'Raté !';
+    $('#res-title').textContent = res.win ? 'Bravo\u00a0!' : 'Raté\u00a0!';
     $('#res-title').style.color = res.win ? '#ffc928' : '#ff8a78';
     const ordinal = lv.name.toLowerCase();
     $('#res-sub').textContent = res.win
@@ -480,7 +482,7 @@
       : 'Il te manquait ' + Math.max(1, res.target - res.score) + ' point' + (res.target - res.score > 1 ? 's' : '') + ' pour la coiffe ' + ordinal + '. Kenavo, mais pas pour longtemps !';
     const R = rem();
     const hat = $('#res-hat');
-    const hh = Math.round((window.innerHeight < 560 ? 5.2 : 8) * R);
+    const hh = Math.round(resHatRem() * R);
     D.paintInto(hat, Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.win ? lv.tier : 'ghost', { t: 1 }));
     const stars = $('#res-stars');
     stars.innerHTML = '';
@@ -500,6 +502,25 @@
     $('#btn-next').toggleAttribute('data-nav-default', !$('#btn-next').hidden);
     $('#btn-again').toggleAttribute('data-nav-default', $('#btn-next').hidden);
     openModal('result');
+  }
+
+  /** filet de sécurité : si le calcul de l'écran de fin plante, la fenêtre s'ouvre quand même, avec ses boutons (« Menu » toujours atteignable) */
+  function safeShowResult(res) {
+    try { showResult(res); }
+    catch (err) {
+      console.error('Erreur à l’affichage du résultat', err);
+      if (!$('#screen-result').classList.contains('active')) {
+        $('#btn-next').hidden = true;
+        $('#btn-again').setAttribute('data-nav-default', '');
+        openModal('result');
+      }
+    }
+  }
+  /** la partie est finie mais aucune fenêtre n'est ouverte (ne devrait jamais arriver) : toute touche ou tout clic ramène au menu */
+  function rescueEnd() {
+    if (screen !== 'play' || modalOpen() || !(game.mode === 'lost' || game.mode === 'won') || !game.endSent) return false;
+    go('levels');
+    return true;
   }
 
   /* ======================================================================
@@ -604,7 +625,7 @@
       onStageBar(pct) { $('#hud-goalfill').style.width = pct + '%'; },
       onMood: setMood,
       onSlice(p, mode) { if (mode === 'play' || mode === 'attract') { if (mode === 'play') discover(p); } },
-      onEnd: showResult,
+      onEnd: safeShowResult,
     });
     MG.game = game;
 
@@ -669,6 +690,7 @@
       const k = MG.nav.keyOf(e);
       const isP = e.key === 'p' || e.key === 'P', isM = e.key === 'm' || e.key === 'M';
       if (isM) { MG.audio.toggleMute(); syncMute(); return; }
+      if (rescueEnd()) { e.preventDefault(); return; }
       if (screen === 'play' && !modalOpen()) {
         const z = MG.nav.zoneOf(e);
         if (z >= 0) { e.preventDefault(); if (!e.repeat) game.press(z, 'key'); return; }
@@ -686,6 +708,7 @@
       if (k === 'back') { if (back()) e.preventDefault(); return; }
       if (k === 'playpause' || isP) { if ($('#screen-pause').classList.contains('active')) resume(); }
     });
+    document.addEventListener('pointerdown', () => { rescueEnd(); }, true);
     // pause automatique quand la fenêtre perd le focus
     document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
     window.addEventListener('blur', () => pause());
