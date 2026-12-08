@@ -112,6 +112,7 @@
 
     /** menus : produits qui volent doucement derrière l'interface */
     attract(sceneId) {
+      this.ext = null;
       this.level = null;
       this.reset();
       this.mode = 'attract';
@@ -121,6 +122,7 @@
 
     /** lance un niveau */
     start(level) {
+      this.ext = null;
       this.level = level;
       this.reset();
       this.setScene(level.scene);
@@ -207,6 +209,7 @@
           return g;
         });
       }
+      if (this.ext) this.ext.onResize();                    // jeu 2 : la grille se recalcule aussi (taille de l'écran, hauteur de l'interface)
     }
 
     /** zone (0 haut, 1 droite, 2 bas, 3 gauche) d'un point : deux diagonales, quatre parts de même surface */
@@ -637,8 +640,11 @@
       this._last = ts;
       if (document.hidden) return;
       try {
-        if (!this.paused) this.update(dt);
-        this.render();
+        if (this.ext) this.ext.frame(dt);                 // jeu 2 (Galett'Breizh) : il met à jour et dessine sur ce même canevas
+        else {
+          if (!this.paused) this.update(dt);
+          this.render();
+        }
       } catch (err) {
         if (!this._warned) { this._warned = true; console.error('Erreur dans la boucle de jeu', err); }
       }

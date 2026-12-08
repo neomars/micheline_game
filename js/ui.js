@@ -11,14 +11,21 @@
   const dprOf = () => Math.min(2, window.devicePixelRatio || 1);
 
   /* ---------- progression sauvegardée ---------- */
-  const DEFAULT = { unlocked: ['bronze'], stars: {}, best: {}, discovered: [], howto: false, unlockAll: false, endlessStage: 0 };
+  const DEFAULT = { unlocked: ['bronze'], stars: {}, best: {}, discovered: [], howto: false, howto2: false, unlockAll: false, endlessStage: 0 };
   let progress = Object.assign({}, DEFAULT, MG.store.get('progress', {}));
   const save = () => MG.store.set('progress', progress);
-  const isUnlocked = (id) => progress.unlockAll || progress.unlocked.indexOf(id) >= 0;
+  const G2 = MG.galette;          // jeu 2, Galett'Breizh (js/galette)
+  const isUnlocked = (id) => progress.unlockAll || progress.unlocked.indexOf(id) >= 0 || id === G2.places[0].id;
 
   let game = null;
   let screen = 'hub';
   let current = null;
+  let gameId = 1;               // le jeu ouvert depuis l'accueil : 1 = Tranch'Breizh, 2 = Galett'Breizh
+  let g2 = null;                // le moteur du jeu 2 (créé au premier lancement)
+  let current2 = null;          // la partie du jeu 2 en cours : { round, place }
+  let lastPeppers = -1;
+  let portraitHinted = false;   // l'astuce « tourne le téléphone » (Galett'Breizh en portrait, au doigt) n'est donnée qu'une fois
+  let hintNext = false;
   let mood = 'happy';
   let moodTimer = null;
   let bannerT = null;
@@ -67,7 +74,8 @@
     $('#screen-hub').classList.toggle('active', name === 'hub');
     $('#screen-levels').classList.toggle('active', name === 'levels');
     $('#hud').hidden = name !== 'play';
-    ['pause', 'result', 'howto', 'carnet', 'credits'].forEach((m) => $('#screen-' + m).classList.remove('active'));
+    document.body.dataset.game = String(gameId);
+    ['pause', 'result', 'howto', 'howto2', 'carnet', 'credits'].forEach((m) => $('#screen-' + m).classList.remove('active'));
     $('#banner').hidden = true;
     $('#toast').hidden = true;
     toastQueue = [];
@@ -104,22 +112,43 @@
     MG.audio.musicStart(lv.endless ? MG.endless.STAGES[0].list : lv.id);     // la liste d'airs du niveau : bronze, silver ou gold (en mode infini, une par étape)
   }
 
+  /** le moteur actif : celui de Galett'Breizh pendant une de ses parties, sinon celui du jeu 1 */
+  const engine = () => (game && game.ext) || game;
+
+  /** lance une manche du jeu 2 (1 = Cancale, 2 = Saint-Malo, 3 = Mont-Saint-Michel, puis on refait le tour en plus dur) */
+  function startGalette(round) {
+    gameId = 2;
+    const place = G2.places[(round - 1) % G2.places.length];
+    current2 = { round, place };
+    go('play');
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();      // Entrée = poivre : aucun bouton ne doit rester sélectionné derrière
+    setupHud2(place, round);
+    if (!g2) g2 = new MG.GaletteGame(game, hooks2);
+    game.ext = g2;
+    g2.setInsets(gameInsets());
+    hintNext = !portraitHinted && document.body.classList.contains('touch') && window.innerWidth < window.innerHeight * 1.25;
+    if (hintNext) portraitHinted = true;
+    g2.start(round);
+    MG.audio.musicStart(place.tier);
+  }
+
   /** quitter ou recommencer une partie infinie en cours (menu pause) : le score atteint compte quand même pour le record */
   function commitEndless() {
-    if (!current || !current.endless || !game.dir || game.mode !== 'play') return;
+    if (gameId !== 1 || !current || !current.endless || !game.dir || game.mode !== 'play') return;
     progress.best.endless = Math.max(progress.best.endless || 0, game.score);
     progress.endlessStage = Math.max(progress.endlessStage || 0, game.dir.stage);
     save();
   }
 
   function pause() {
-    if (screen !== 'play' || (game.mode !== 'play' && game.mode !== 'ready') || game.paused) return;
-    game.pause();
+    const eng = engine();
+    if (screen !== 'play' || eng.paused || !(eng.mode === 'play' || eng.mode === 'ready' || (eng !== game && eng.mode === 'dying'))) return;
+    eng.pause();
     openModal('pause');
   }
   function resume() {
     closeModal('pause');
-    game.resume();
+    engine().resume();
   }
 
   /** touche Retour de la télécommande ; vrai si elle a servi à quelque chose */
@@ -127,6 +156,7 @@
     if ($('#screen-carnet').classList.contains('active')) { MG.audio.ui(); closeModal('carnet'); return true; }
     if ($('#screen-credits').classList.contains('active')) { MG.audio.ui(); closeModal('credits'); return true; }
     if ($('#screen-howto').classList.contains('active')) { MG.audio.ui(); closeModal('howto'); return true; }
+    if ($('#screen-howto2').classList.contains('active')) { MG.audio.ui(); closeModal('howto2'); return true; }
     if ($('#screen-pause').classList.contains('active')) { MG.audio.ui(); resume(); return true; }
     if ($('#screen-result').classList.contains('active')) { MG.audio.ui(); go('levels'); return true; }
     if (screen === 'play') { pause(); return true; }
@@ -158,18 +188,35 @@
   function paintGame2Art(canvas) {
     const s = fitSize(canvas);
     if (s.w < 2) return;
-    const w = s.w, h = s.h;
+    const w = s.w, h = s.h, ga = G2.art, theme = 'stmalo';
     D.paintInto(canvas, w, h, (ctx) => {
-      MG.scenes.make('stmalo', w, h, dprOf()).draw(ctx, 0.3);
-      ctx.fillStyle = 'rgba(14,24,60,.45)';
-      ctx.fillRect(0, 0, w, h);
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = Math.round(h * 0.92) + "px 'Lilita One', system-ui, sans-serif";
-      ctx.lineJoin = 'round'; ctx.lineWidth = Math.round(h * 0.11); ctx.strokeStyle = D.INK;
-      ctx.strokeText('?', w / 2, h * 0.54);
-      ctx.fillStyle = '#fff1cf'; ctx.fillText('?', w / 2, h * 0.54);
-      D.sparkle(ctx, w * 0.3, h * 0.28, h * 0.07, '#fff', 0);
-      D.sparkle(ctx, w * 0.72, h * 0.66, h * 0.09, '#fff', 0);
+      MG.scenes.make(theme, w, h, dprOf()).draw(ctx, 0.3);
+      ctx.fillStyle = ga.THEMES[theme].veil; ctx.fillRect(0, 0, w, h);
+      const u = h / 5.1, half = w / u / 2;
+      const yA = 1.35, yB = 3.0;                      // deux planchers
+      ctx.save();
+      ctx.translate(w / 2, h * 0.03); ctx.scale(u, u);
+      ga.drawLadder(ctx, -1.2, yA, yB, theme);
+      ga.drawFloor(ctx, -half + 0.5, half - 0.5, yA, theme);
+      ga.drawFloor(ctx, -half + 0.5, half - 0.5, yB, theme);
+      const put = (id, x, y, k) => { ctx.save(); ctx.translate(x, y); ctx.scale(k || 1, k || 1); ga.drawIng[id](ctx, ga.thOf(id)); ctx.restore(); };
+      put('oeuf', 3.9, yA, 1);
+      put('jambon', -3.6, yB, 1);
+      // deux assiettes : une galette complète et une qui commence
+      const yP = 4.75;
+      const plate = (x, ids) => {
+        ctx.save(); ctx.translate(x, yP); ga.drawPlate(ctx); ctx.restore();
+        let y = yP;
+        ids.forEach((id) => { put(id, x, y, 1); y -= ga.thOf(id); });
+      };
+      plate(-4.1, ['galette', 'jambon', 'fromage', 'oeuf']);
+      plate(4.1, ['galette']);
+      // Micheline marche, une saucisse la guette
+      ctx.save(); ctx.translate(1.4, yB); ga.drawHero(ctx, { mood: 'happy', walk: true, phase: 0.3 }); ctx.restore();
+      ctx.save(); ctx.translate(-5.2, yA); ga.ENEMY.saucisse(ctx, { phase: 0.2, dir: 1 }); ctx.restore();
+      ctx.restore();
+      D.sparkle(ctx, w * 0.2, h * 0.58, h * 0.07, '#fff', 0);
+      D.sparkle(ctx, w * 0.86, h * 0.3, h * 0.05, '#fff', 0);
     });
   }
   function paintHub() {
@@ -206,10 +253,13 @@
     return 9;
   }
 
+  /** les cartes de l'écran « niveaux » : les trois coiffes du jeu 1, ou les trois lieux du jeu 2 */
+  const levelList = () => (gameId === 2 ? G2.places : MG.levels);
   function renderLevels() {
     const grid = $('#level-grid');
+    $('#levels-title').textContent = gameId === 2 ? 'Choisis ta crêperie' : 'Choisis ta coiffe';
     grid.innerHTML = '';
-    MG.levels.forEach((lv, i) => {
+    levelList().forEach((lv, i) => {
       const locked = !isUnlocked(lv.id);
       const card = document.createElement('div');
       card.className = 'level-card tier-' + lv.tier + (locked ? ' locked' : '');
@@ -224,7 +274,7 @@
         '<div class="lv-info">' +
         '<div class="lv-stars"><canvas></canvas><canvas></canvas><canvas></canvas></div>' +
         '<p class="lv-blurb">' + lv.blurb + '</p>' +
-        '<div class="lv-meta"><span><b>' + lv.target + '</b>objectif</span><span><b>' + (levelBest(lv.id) || '–') + '</b>record</span></div>' +
+        '<div class="lv-meta"><span><b>' + (gameId === 2 ? lv.galettes : lv.target) + '</b>' + (gameId === 2 ? 'galettes' : 'objectif') + '</span><span><b>' + (levelBest(lv.id) || '–') + '</b>record</span></div>' +
         (locked ? '<div class="lv-locked-note">Gagne la coiffe précédente</div>' : '<span class="btn lv-play">Jouer</span>') +
         '</div></div>';
       if (locked) {
@@ -237,7 +287,7 @@
       const act = () => {
         if (locked) { MG.audio.miss(); card.animate([{ transform: 'translateX(-.4rem)' }, { transform: 'translateX(.4rem)' }, { transform: 'none' }], { duration: 200, iterations: 2 }); return; }
         MG.audio.ui();
-        startLevel(lv);
+        if (gameId === 2) startGalette(lv.round); else startLevel(lv);
       };
       card.addEventListener('click', act);
       const preview = () => game.setScene(lv.scene);
@@ -254,7 +304,7 @@
   /** vignettes : le décor de chaque lieu, en petit */
   function paintLevelArt() {
     $$('#level-grid .level-card').forEach((card, i) => {
-      const lv = MG.levels[i];
+      const lv = levelList()[i];
       const cv = $('.lv-art', card);
       const s = fitSize(cv);
       if (!lv || s.w < 2 || s.h < 2) return;
@@ -272,7 +322,7 @@
     $$('#level-grid .level-card').forEach((card, i) => {
       const c = $('.hat', card);
       if (!c || !c._h) return;
-      const lv = MG.levels[i];
+      const lv = levelList()[i];
       D.paintInto(c, c._w, c._h, (ctx) => {
         A.coiffe(ctx, c._w / 2, c._h - 4, c._h - 10, lv.tier, { t, halo: true });
       });
@@ -313,6 +363,7 @@
   function setupHud(lv) {
     mood = 'normal';
     document.body.dataset.mode = lv.endless ? 'endless' : 'level';
+    $('#hud-hint').textContent = 'OK = pause';
     $('#hud-score').textContent = '0';
     $('#hud-goalfill').style.width = '0%';
     if (lv.endless) $('#hud-goaltxt').innerHTML = stageLabel(1);
@@ -322,12 +373,16 @@
     buildLives(lv.lives, lv.lives, false);
     requestAnimationFrame(() => { drawAvatar(); syncHudInset(); });
   }
-  function setScore(score, target) {
+  /** le nombre de points affiché, avec son petit « pop » quand il change */
+  function showScore(score) {
     const el = $('#hud-score');
     if (el.textContent !== String(score)) {
       el.textContent = String(score);
       el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
     }
+  }
+  function setScore(score, target) {
+    showScore(score);
     if (isFinite(target)) {
       $('#hud-goalfill').style.width = Math.min(100, (score / target) * 100) + '%';
     } else if (!recordShown && endlessBest > 0 && score > endlessBest) {      // mode infini : la barre est celle de l'étape ; ici, le record vient de tomber
@@ -339,7 +394,7 @@
   function buildLives(lives, max, lost) {
     const box = $('#hud-lives');
     box.innerHTML = '';
-    const size = Math.round(1.8 * rem());
+    const size = Math.round((gameId === 2 && narrowHud() ? 1.3 : 1.8) * rem());      // Galett'Breizh a le poivre en plus : sur un petit écran, les coiffes de vie rétrécissent
     for (let i = 0; i < max; i++) {
       const c = document.createElement('canvas');
       const isLost = i >= lives;
@@ -349,6 +404,68 @@
     }
     box.setAttribute('aria-label', lives + ' vie' + (lives > 1 ? 's' : '') + ' restante' + (lives > 1 ? 's' : ''));
   }
+  /* ---------- HUD de Galett'Breizh : points, morceaux posés sur les assiettes, vies, coups de poivre ---------- */
+  function setupHud2(place) {
+    mood = 'normal';
+    document.body.dataset.mode = 'galette';
+    $('#hud-hint').textContent = 'OK = poivre';
+    $('#hud-score').textContent = '0';
+    $('#hud-goalfill').style.width = '0%';
+    $('#hud-goaltxt').textContent = '0/0';
+    paintGoalHat(place.tier);
+    lastLives = 3;
+    buildLives(3, 3, false);
+    lastPeppers = -1;
+    paintPepperIcons();
+    requestAnimationFrame(() => { drawAvatar(); syncHudInset(); });
+  }
+  function setPeppers(n, empty) {
+    const box = $('#hud-peppers');
+    $('#hud-pepper-n').textContent = '×' + n;
+    box.setAttribute('aria-label', 'Poivre : ' + n);
+    box.classList.toggle('low', n === 1);
+    box.classList.toggle('none', n === 0);
+    if (empty) { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
+    else if (lastPeppers >= 0 && n > lastPeppers) { box.classList.remove('gain'); void box.offsetWidth; box.classList.add('gain'); }
+    lastPeppers = n;
+  }
+  /** téléphone, portrait ou fenêtre étroite : les mêmes conditions que la mise en page resserrée du HUD (css/style.css) */
+  const narrowHud = () => window.matchMedia('(max-width: 760px), (max-aspect-ratio: 1/1)').matches;
+  /** le moulin à poivre : dans le HUD et sur le bouton tactile */
+  function paintPepperIcons() {
+    const R = rem();
+    [['#hud-pepper-icon', narrowHud() ? 1.8 : 2.5], ['#pad-pepper-icon', 2.7]].forEach(([sel, size]) => {
+      const cv = $(sel);
+      if (!cv) return;
+      const h = Math.round(size * R), w = Math.round(h * 0.72);
+      D.paintInto(cv, w, h, (ctx) => { ctx.save(); ctx.translate(w / 2, h - 2); const k = (h - 4) / 0.98; ctx.scale(k, k); G2.art.drawPepperPot(ctx, 1); ctx.restore(); });
+    });
+  }
+  /** ce que Galett'Breizh réserve à l'interface : avec des commandes tactiles, la croix et le bouton poivre ont leur place (à gauche et à droite en paysage, en bas en portrait) */
+  function gameInsets() {
+    const ins = { t: 70, b: 8, l: 8, r: 8 };
+    if (!document.body.classList.contains('touch')) return ins;
+    const R = rem();
+    if (window.innerWidth < window.innerHeight * 1.25) ins.b = Math.round(11.8 * R);
+    else { ins.l = Math.round(12 * R); ins.r = Math.round(8.4 * R); }
+    return ins;
+  }
+  const hooks2 = {
+    onScore: showScore,
+    onLives(lives, max, lost) { lastLives = lives; buildLives(lives, max, lost); },
+    onPepper: setPeppers,
+    onProgress(done, total) {
+      $('#hud-goalfill').style.width = (total ? Math.min(100, (done / total) * 100) : 0) + '%';
+      $('#hud-goaltxt').textContent = done + '/' + total;
+    },
+    onBanner(title, sub, ms) {
+      if (hintNext) { hintNext = false; sub = 'Plus grand en paysage !'; ms = Math.max(ms || 0, 2400); }
+      showBanner(title, sub, ms);
+    },
+    onMood: (m, ms) => setMood(m, ms),
+    onEnd: (res) => safeShowResult(res),
+  };
+
   function showBanner(title, sub, ms) {
     const b = $('#banner');
     $('#banner-title').textContent = title;
@@ -461,8 +578,58 @@
     openModal('result');
   }
 
+  /** les trois étoiles de l'écran de fin : celles gagnées s'allument l'une après l'autre */
+  function paintResultStars(count) {
+    const stars = $('#res-stars');
+    stars.innerHTML = '';
+    const ss = Math.round(2.6 * rem());
+    for (let i = 0; i < 3; i++) {
+      const c = document.createElement('canvas');
+      D.paintInto(c, ss, ss, (ctx, w) => A.star(ctx, w / 2, w * 0.53, w * 0.44, i < count));
+      stars.appendChild(c);
+      if (i < count) setTimeout(() => { c.classList.add('on'); MG.audio.star(i); }, 350 + i * 330);
+      else c.style.cssText = 'opacity:1;transform:none';
+    }
+  }
+
+  /** fin d'une manche de Galett'Breizh : étoiles = vies gardées (3 sans une égratignure), coiffe du lieu, la suivante se débloque */
+  function showGaletteResult(res) {
+    const places = G2.places, idx = (res.round - 1) % places.length, place = places[idx];
+    const prev = progress.best[place.id] || 0;
+    const fresh = res.win && prev > 0 && res.score > prev;
+    progress.best[place.id] = Math.max(prev, res.score);
+    if (res.win) {
+      progress.stars[place.id] = Math.max(progress.stars[place.id] || 0, res.stars);
+      const next = places[idx + 1];
+      if (next && progress.unlocked.indexOf(next.id) < 0) progress.unlocked.push(next.id);
+    }
+    save();
+    const lap = Math.floor((res.round - 1) / places.length);
+    $('#res-title').textContent = res.win ? 'Bravo\u00a0!' : 'Perdu\u00a0!';
+    $('#res-title').style.color = res.win ? '#ffc928' : '#ff8a78';
+    $('#res-sub').textContent = res.win
+      ? 'Toutes les galettes de ' + place.place + ' sont servies' + (res.stars === 3 ? ', sans une égratignure\u00a0!' : '\u00a0!') +
+        (fresh ? ' Nouveau record\u00a0!' : '') +
+        (idx === places.length - 1 ? ' Le tour de Bretagne reprend, en plus dur.' : '')
+      : res.items + ' morceau' + (res.items > 1 ? 'x' : '') + ' sur ' + res.total + ' posés à ' + place.place + '. Kenavo, mais pas pour longtemps\u00a0!';
+    const hh = Math.round(resHatRem() * rem());
+    D.paintInto($('#res-hat'), Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.win ? place.tier : 'ghost', { t: 1 }));
+    paintResultStars(res.stars);
+    $('#res-stats').innerHTML =
+      '<div class="stat"><b>' + res.score + '</b><span>Score</span></div>' +
+      '<div class="stat"><b>' + res.items + '/' + res.total + '</b><span>Morceaux</span></div>' +
+      '<div class="stat"><b>' + res.crushed + '</b><span>Écrasés</span></div>' +
+      '<div class="stat"><b>' + fmtTime(res.seconds) + '</b><span>Durée</span></div>';
+    $('#btn-next').hidden = !res.win;
+    $('#btn-next').toggleAttribute('data-nav-default', res.win);
+    $('#btn-again').toggleAttribute('data-nav-default', !res.win);
+    if (lap > 0 && res.win) $('#res-sub').textContent += ' (tour ' + (lap + 1) + ')';
+    openModal('result');
+  }
+
   function showResult(res) {
     $('#screen-result .result').classList.toggle('endless', !!res.endless);
+    if (res.galette) { showGaletteResult(res); return; }
     if (res.endless) { showEndlessResult(res); return; }
     const lv = MG.levels.byId[res.levelId];
     const idx = MG.levels.indexOf(lv);
@@ -484,16 +651,7 @@
     const hat = $('#res-hat');
     const hh = Math.round(resHatRem() * R);
     D.paintInto(hat, Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.win ? lv.tier : 'ghost', { t: 1 }));
-    const stars = $('#res-stars');
-    stars.innerHTML = '';
-    const ss = Math.round(2.6 * R);
-    for (let i = 0; i < 3; i++) {
-      const c = document.createElement('canvas');
-      D.paintInto(c, ss, ss, (ctx, w) => A.star(ctx, w / 2, w * 0.53, w * 0.44, i < res.stars));
-      stars.appendChild(c);
-      if (i < res.stars) setTimeout(() => { c.classList.add('on'); MG.audio.star(i); }, 350 + i * 330);
-      else c.style.cssText = 'opacity:1;transform:none';
-    }
+    paintResultStars(res.stars);
     $('#res-stats').innerHTML =
       '<div class="stat"><b>' + res.score + '</b><span>Score</span></div>' +
       '<div class="stat"><b>' + res.sliced + '</b><span>Tranchés</span></div>' +
@@ -518,7 +676,8 @@
   }
   /** la partie est finie mais aucune fenêtre n'est ouverte (ne devrait jamais arriver) : toute touche ou tout clic ramène au menu */
   function rescueEnd() {
-    if (screen !== 'play' || modalOpen() || !(game.mode === 'lost' || game.mode === 'won') || !game.endSent) return false;
+    const eng = engine();
+    if (screen !== 'play' || modalOpen() || !(eng.mode === 'lost' || eng.mode === 'won') || !eng.endSent) return false;
     go('levels');
     return true;
   }
@@ -595,6 +754,69 @@
     });
   }
 
+  /** les icônes de « Comment jouer ? » de Galett'Breizh : dessinées avec les mêmes fonctions que le jeu */
+  function paintHowto2() {
+    const u = rem() * (window.innerHeight < 560 ? 0.72 : 1), ga = G2.art, th = 'cancale';
+    const ing = (ctx, id, x, y, k) => { ctx.save(); ctx.translate(x, y); ctx.scale(k || 1, k || 1); ga.drawIng[id](ctx, ga.thOf(id)); ctx.restore(); };
+    const at = (ctx, x, y, k, fn) => { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); fn(); ctx.restore(); };
+    $$('#screen-howto2 canvas[data-icon2]').forEach((c) => {
+      const kind = c.dataset.icon2;
+      const bonus = kind.indexOf('b-') === 0;
+      const w = Math.round((bonus ? 3.2 : 6.4) * u), h = Math.round((bonus ? 3.6 : 4.3) * u);
+      D.paintInto(c, w, h, (ctx) => {
+        if (bonus) {
+          const k = Math.min(w / 1.4, h / 1.5);
+          at(ctx, w / 2, h * 0.94, k, () => ga.drawBonus(ctx, kind.slice(2)));
+        } else if (kind === 'move') {
+          // un plancher, une échelle, Micheline qui monte, deux flèches
+          const k = Math.min(w / 6.3, h / 3.7);
+          at(ctx, w * 0.62, h * 0.9, k, () => {
+            ga.drawLadder(ctx, 1.3, -3.1, 0, th);
+            ga.drawFloor(ctx, -2.4, 2.4, 0, th);
+            ctx.save(); ctx.translate(1.3, -0.5); ga.drawHero(ctx, { mood: 'normal', climb: true, phase: 0.25 }); ctx.restore();
+          });
+          const s2 = Math.min(w, h) * 0.12;
+          arrowGlyph(ctx, w * 0.1, h * 0.44, s2, Math.PI, '#fffdf6');
+          arrowGlyph(ctx, w * 0.27, h * 0.44, s2, 0, '#fffdf6');
+          arrowGlyph(ctx, w * 0.185, h * 0.18, s2, -Math.PI / 2, '#fffdf6');
+          arrowGlyph(ctx, w * 0.185, h * 0.7, s2, Math.PI / 2, '#fffdf6');
+        } else if (kind === 'stack') {
+          // les quatre morceaux d'une galette, vus « éclatés »
+          const k = Math.min(w / 3.4, h / 3.0), gap = 0.36;
+          at(ctx, w / 2, h * 0.95, k, () => {
+            let y = 0;
+            ['galette', 'jambon', 'fromage', 'oeuf'].forEach((id) => { ing(ctx, id, 0, y, 1); y -= ga.thOf(id) + gap; });
+          });
+        } else if (kind === 'enemies') {
+          const k = Math.min(w / 6.0, h / 1.9);
+          at(ctx, w / 2, h * 0.9, k, () => {
+            ['saucisse', 'crabe', 'goeland'].forEach((id, i) => { ctx.save(); ctx.translate((i - 1) * 1.95, 0); ga.ENEMY[id](ctx, { phase: 0.15 + i * 0.3, dir: 1 }); ctx.restore(); });
+          });
+        } else if (kind === 'pepper') {
+          const k = Math.min(w / 6.0, h / 2.4);
+          at(ctx, w * 0.1, h * 0.92, k, () => {
+            ctx.save(); ctx.translate(0.8, 0); ga.drawPepperPot(ctx, 1.9); ctx.restore();
+            [[2.3, -1.3, 0.22], [3.0, -1.2, 0.32], [3.8, -1.3, 0.42]].forEach(([x, y, r], i) => {
+              ctx.beginPath(); ctx.arc(x, y, r, 0, U.TAU); ctx.fillStyle = i % 2 ? 'rgba(120,100,84,.8)' : 'rgba(255,248,232,.95)'; ctx.fill();
+            });
+            ctx.save(); ctx.translate(5.3, 0); ga.ENEMY.saucisse(ctx, { phase: 0, dir: -1 }); ctx.restore();
+            for (let i = 0; i < 3; i++) { const a = i * U.TAU / 3 + 0.4; D.star(ctx, 5.3 + Math.cos(a) * 0.5, -1.75 + Math.sin(a) * 0.16, 0.2, 0.09, 5, a); ctx.fillStyle = '#ffd34d'; ctx.fill(); ctx.lineWidth = 0.05; ctx.strokeStyle = D.INK; ctx.stroke(); }
+          });
+        } else if (kind === 'done') {
+          // la galette complète sur son assiette
+          const k = Math.min(w / 4.2, h / 2.5);
+          at(ctx, w / 2, h * 0.86, k, () => {
+            ga.drawPlate(ctx);
+            let y = 0;
+            ['galette', 'jambon', 'fromage', 'oeuf'].forEach((id) => { ing(ctx, id, 0, y, 1); y -= ga.thOf(id); });
+          });
+          D.sparkle(ctx, w * 0.12, h * 0.3, h * 0.09, '#ffc928', 0);
+          D.sparkle(ctx, w * 0.9, h * 0.2, h * 0.07, '#fff', 0);
+        }
+      });
+    });
+  }
+
   /* ======================================================================
      Boucle d'animation de l'interface (mascotte, sparkles des coiffes)
      ====================================================================== */
@@ -641,11 +863,13 @@
     syncMute();
 
     // accueil
-    $('#btn-game1').addEventListener('click', () => { MG.audio.ui(); go('levels'); if (!progress.howto) { progress.howto = true; save(); paintHowto(); openModal('howto'); } });
+    $('#btn-game1').addEventListener('click', () => { MG.audio.ui(); gameId = 1; go('levels'); if (!progress.howto) { progress.howto = true; save(); paintHowto(); openModal('howto'); } });
+    $('#btn-game2').addEventListener('click', () => { MG.audio.ui(); gameId = 2; go('levels'); if (!progress.howto2) { progress.howto2 = true; save(); paintHowto2(); openModal('howto2'); } });
     // niveaux
     $('#btn-lv-back').addEventListener('click', () => { MG.audio.ui(); go('hub'); });
-    $('#btn-howto').addEventListener('click', () => { MG.audio.ui(); openModal('howto'); paintHowto(); });
+    $('#btn-howto').addEventListener('click', () => { MG.audio.ui(); if (gameId === 2) { openModal('howto2'); paintHowto2(); } else { openModal('howto'); paintHowto(); } });
     $('#btn-howto-ok').addEventListener('click', () => { MG.audio.ui(); closeModal('howto'); });
+    $('#btn-howto2-ok').addEventListener('click', () => { MG.audio.ui(); closeModal('howto2'); });
     $('#btn-carnet').addEventListener('click', () => { MG.audio.ui(); openModal('carnet'); renderCarnet(); });
     $('#btn-endless').addEventListener('click', () => { MG.audio.ui(); startLevel(MG.endless.make()); });
     // « La musique » : n'apparaît que s'il y a des pistes enregistrées à créditer
@@ -665,24 +889,49 @@
     // jeu
     $('#btn-pause').addEventListener('click', () => { MG.audio.ui(); pause(); });
     $('#btn-resume').addEventListener('click', () => { MG.audio.ui(); resume(); });
-    $('#btn-restart').addEventListener('click', () => { MG.audio.ui(); closeModal('pause'); commitEndless(); startLevel(current); });
+    $('#btn-restart').addEventListener('click', () => { MG.audio.ui(); closeModal('pause'); commitEndless(); if (gameId === 2) startGalette(current2.round); else startLevel(current); });
     $('#btn-quit').addEventListener('click', () => { MG.audio.ui(); commitEndless(); go('levels'); });
     // résultat
     $('#btn-next').addEventListener('click', () => {
       MG.audio.ui();
       closeModal('result');
+      if (gameId === 2) { startGalette(current2.round + 1); return; }
       const i = MG.levels.indexOf(current);
       startLevel(MG.levels[Math.min(i + 1, MG.levels.length - 1)]);
     });
-    $('#btn-again').addEventListener('click', () => { MG.audio.ui(); closeModal('result'); startLevel(current); });
+    $('#btn-again').addEventListener('click', () => { MG.audio.ui(); closeModal('result'); if (gameId === 2) startGalette(current2.round); else startLevel(current); });
     $('#btn-menu').addEventListener('click', () => { MG.audio.ui(); go('levels'); });
 
-    // le second jeu n'est pas encore là : la carte frémit quand on la sélectionne
-    const g2 = $('#btn-game2');
-    if (g2) g2.addEventListener('click', () => {
-      MG.audio.miss();
-      g2.animate([{ transform: 'translateX(-.5rem) rotate(-1deg)' }, { transform: 'translateX(.5rem) rotate(1deg)' }, { transform: 'none' }], { duration: 220, iterations: 2 });
-    });
+    // Galett'Breizh au doigt : la croix de direction (on peut glisser d'une flèche à l'autre) et le bouton poivre
+    const dpad = $('#pad2 .dpad');
+    let padPtr = null, padDir = -1;
+    const dirAt = (e) => {
+      const r = dpad.getBoundingClientRect();
+      const x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+      if (Math.hypot(x, y) < r.width * 0.1) return -1;
+      return Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : (y > 0 ? 2 : 0);
+    };
+    const setPadDir = (d) => {
+      if (d === padDir) return;
+      const eng = game.ext;
+      if (padDir >= 0) { if (eng) eng.setKey(padDir, false); $('.dp[data-dir="' + padDir + '"]', dpad).classList.remove('on'); }
+      padDir = d;
+      if (d >= 0) { if (eng) eng.setKey(d, true); $('.dp[data-dir="' + d + '"]', dpad).classList.add('on'); }
+    };
+    dpad.addEventListener('pointerdown', (e) => { e.preventDefault(); padPtr = e.pointerId; try { dpad.setPointerCapture(e.pointerId); } catch (err) { /* ignoré */ } setPadDir(dirAt(e)); });
+    dpad.addEventListener('pointermove', (e) => { if (e.pointerId === padPtr) setPadDir(dirAt(e)); });
+    ['pointerup', 'pointercancel'].forEach((t) => dpad.addEventListener(t, (e) => { if (e.pointerId === padPtr) { padPtr = null; setPadDir(-1); } }));
+    const pepperBtn = $('#btn-pepper');
+    pepperBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); pepperBtn.classList.add('on'); if (game.ext) game.ext.pepper(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => pepperBtn.addEventListener(t, () => pepperBtn.classList.remove('on')));
+    // un écran tactile (hors télé) : les commandes tactiles de Galett'Breizh ont leur place
+    const touchOn = () => {
+      if (document.body.classList.contains('tv') || document.body.classList.contains('touch')) return;
+      document.body.classList.add('touch');
+      if (game.ext) g2.setInsets(gameInsets());
+    };
+    if ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window) touchOn();
+    window.addEventListener('touchstart', touchOn, { passive: true });
 
     // clavier et télécommande : flèches = zones en jeu, déplacement du focus dans les menus
     document.addEventListener('keydown', (e) => {
@@ -691,6 +940,14 @@
       const isP = e.key === 'p' || e.key === 'P', isM = e.key === 'm' || e.key === 'M';
       if (isM) { MG.audio.toggleMute(); syncMute(); return; }
       if (rescueEnd()) { e.preventDefault(); return; }
+      if (screen === 'play' && !modalOpen() && game.ext) {            // Galett'Breizh : les flèches se tiennent, OK lance le poivre
+        const z = MG.nav.zoneOf(e);
+        if (z >= 0) { e.preventDefault(); game.ext.setKey(z, true); return; }
+        if (k === 'select') { e.preventDefault(); if (!e.repeat) game.ext.pepper(); return; }
+        if (e.repeat) return;
+        if (k === 'back' || k === 'playpause' || k === 'menu' || isP) { e.preventDefault(); pause(); }
+        return;
+      }
       if (screen === 'play' && !modalOpen()) {
         const z = MG.nav.zoneOf(e);
         if (z >= 0) { e.preventDefault(); if (!e.repeat) game.press(z, 'key'); return; }
@@ -708,6 +965,11 @@
       if (k === 'back') { if (back()) e.preventDefault(); return; }
       if (k === 'playpause' || isP) { if ($('#screen-pause').classList.contains('active')) resume(); }
     });
+    document.addEventListener('keyup', (e) => {
+      if (!game.ext) return;
+      const z = MG.nav.zoneOf(e);
+      if (z >= 0) game.ext.setKey(z, false);
+    });
     document.addEventListener('pointerdown', () => { rescueEnd(); }, true);
     // pause automatique quand la fenêtre perd le focus
     document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
@@ -721,12 +983,16 @@
         paintOrn();
         if (screen === 'hub') paintHub();
         if (screen === 'levels') { sizeHats(); paintLevelArt(); }
-        if (screen === 'play') { buildLives(lastLives, current ? current.lives : 3, false); drawAvatar(); syncHudInset(); }
+        if (screen === 'play') {
+          buildLives(lastLives, gameId === 2 || !current ? 3 : current.lives, false);
+          drawAvatar(); syncHudInset();
+          if (gameId === 2) { paintPepperIcons(); if (game.ext) g2.setInsets(gameInsets()); }
+        }
       }, 120);
     });
 
     go('hub');
   }
 
-  MG.ui = { init, go, startLevel, pause, resume, progress: () => progress, openModal, closeModal };
+  MG.ui = { init, go, startLevel, startGalette, pause, resume, progress: () => progress, openModal, closeModal };
 })();
