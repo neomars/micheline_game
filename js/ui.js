@@ -11,7 +11,7 @@
   const dprOf = () => Math.min(2, window.devicePixelRatio || 1);
 
   /* ---------- progression sauvegardée ---------- */
-  const DEFAULT = { unlocked: ['bronze'], stars: {}, best: {}, discovered: [], howto: false, unlockAll: false };
+  const DEFAULT = { unlocked: ['bronze'], stars: {}, best: {}, discovered: [], howto: false, unlockAll: false, endlessStage: 0 };
   let progress = Object.assign({}, DEFAULT, MG.store.get('progress', {}));
   const save = () => MG.store.set('progress', progress);
   const isUnlocked = (id) => progress.unlockAll || progress.unlocked.indexOf(id) >= 0;
@@ -26,6 +26,8 @@
   let toastQueue = [];
   let lastLives = 3;
   let uiRaf = 0;
+  let endlessBest = 0;          // record du mode infini au début de la partie en cours
+  let recordShown = false;      // l'annonce « Nouveau record ! » n'est faite qu'une fois par partie
 
   const MENU_SCENE = 'cancale';
   const BUBBLES = ['Demat ! Prêt à tout trancher ?', 'Du beurre salé, vite !', 'Attention aux oursins !', 'Les crêpes n’attendent pas !', 'Yec’hed mat !'];
@@ -92,11 +94,22 @@
   const modalOpen = () => !!document.querySelector('.screen.modal.active');
 
   function startLevel(lv) {
+    if (lv.endless) lv = MG.endless.make();       // chaque partie infinie repart d'un niveau neuf : le directeur en réécrit les réglages en route
     current = lv;
+    endlessBest = progress.best.endless || 0;
+    recordShown = false;
     go('play');
     setupHud(lv);
     game.start(lv);
-    MG.audio.musicStart(lv.id);            // la liste d'airs du niveau : bronze, silver ou gold
+    MG.audio.musicStart(lv.endless ? MG.endless.STAGES[0].list : lv.id);     // la liste d'airs du niveau : bronze, silver ou gold (en mode infini, une par étape)
+  }
+
+  /** quitter ou recommencer une partie infinie en cours (menu pause) : le score atteint compte quand même pour le record */
+  function commitEndless() {
+    if (!current || !current.endless || !game.dir || game.mode !== 'play') return;
+    progress.best.endless = Math.max(progress.best.endless || 0, game.score);
+    progress.endlessStage = Math.max(progress.endlessStage || 0, game.dir.stage);
+    save();
   }
 
   function pause() {
@@ -291,13 +304,20 @@
     const bar = $('.hud-left', hud);
     game.layout(Math.round((bar || hud).getBoundingClientRect().bottom));
   }
+  function paintGoalHat(tier) {
+    const R = rem();
+    D.paintInto($('#hud-goalhat'), Math.round(1.25 * R), Math.round(1.7 * R), (ctx, w, h) => A.coiffe(ctx, w / 2, h - 1, h - 2, tier));
+  }
+  /** mode infini : « Étape 3 » (sur un petit écran, seulement le numéro : le mot est masqué par la feuille de style) */
+  const stageLabel = (n) => '<span class="lbl">Étape </span>' + n;
   function setupHud(lv) {
     mood = 'normal';
+    document.body.dataset.mode = lv.endless ? 'endless' : 'level';
     $('#hud-score').textContent = '0';
     $('#hud-goalfill').style.width = '0%';
-    $('#hud-goaltxt').textContent = String(lv.target);
-    const R = rem();
-    D.paintInto($('#hud-goalhat'), Math.round(1.25 * R), Math.round(1.7 * R), (ctx, w, h) => A.coiffe(ctx, w / 2, h - 1, h - 2, lv.tier));
+    if (lv.endless) $('#hud-goaltxt').innerHTML = stageLabel(1);
+    else $('#hud-goaltxt').textContent = String(lv.target);
+    paintGoalHat(lv.tier);
     lastLives = lv.lives;
     buildLives(lv.lives, lv.lives, false);
     requestAnimationFrame(() => { drawAvatar(); syncHudInset(); });
@@ -308,7 +328,13 @@
       el.textContent = String(score);
       el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
     }
-    $('#hud-goalfill').style.width = Math.min(100, (score / target) * 100) + '%';
+    if (isFinite(target)) {
+      $('#hud-goalfill').style.width = Math.min(100, (score / target) * 100) + '%';
+    } else if (!recordShown && endlessBest > 0 && score > endlessBest) {      // mode infini : la barre est celle de l'étape ; ici, le record vient de tomber
+      recordShown = true;
+      showBanner('Nouveau record !', 'Tu dépasses ' + endlessBest + ' points', 1500);
+      MG.audio.star(2);
+    }
   }
   function buildLives(lives, max, lost) {
     const box = $('#hud-lives');
@@ -404,7 +430,38 @@
   /* ======================================================================
      Résultat
      ====================================================================== */
+  const fmtTime = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+  /** fin d'une partie infinie : pas de victoire ni d'étoiles, mais l'étape atteinte, le rang et le record */
+  function showEndlessResult(res) {
+    const prev = progress.best.endless || 0;
+    const fresh = res.score > prev && prev > 0;                 // un vrai record battu (le premier score n'en est pas un)
+    progress.best.endless = Math.max(prev, res.score);
+    progress.endlessStage = Math.max(progress.endlessStage || 0, res.stage);
+    save();
+    const title = $('#res-title');
+    title.textContent = fresh ? 'Nouveau record !' : 'Fin de partie';
+    title.style.color = fresh ? '#ffc928' : '#fff1cf';
+    $('#res-sub').textContent = 'Étape ' + res.stage + ', ' + res.place + '. Rang : ' + res.rank + '. ' +
+      (fresh ? 'Ton ancien record était de ' + prev + '.' : res.score > prev ? 'Premier record enregistré !' : 'Record : ' + prev + ' points.');
+    const R = rem();
+    const hh = Math.round((window.innerHeight < 560 ? 5.2 : 8) * R);
+    D.paintInto($('#res-hat'), Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.tier, { t: 1 }));
+    $('#res-stats').innerHTML =
+      '<div class="stat"><b>' + res.score + '</b><span>Score</span></div>' +
+      '<div class="stat"><b>' + res.stage + '</b><span>Étape</span></div>' +
+      '<div class="stat"><b>' + fmtTime(res.seconds) + '</b><span>Durée</span></div>' +
+      '<div class="stat"><b>×' + Math.max(res.bestCombo, 1) + '</b><span>Meilleur combo</span></div>';
+    $('#btn-next').hidden = true;
+    $('#btn-next').removeAttribute('data-nav-default');
+    $('#btn-again').setAttribute('data-nav-default', '');
+    if (fresh) setTimeout(() => MG.audio.star(2), 350);
+    openModal('result');
+  }
+
   function showResult(res) {
+    $('#screen-result .result').classList.toggle('endless', !!res.endless);
+    if (res.endless) { showEndlessResult(res); return; }
     const lv = MG.levels.byId[res.levelId];
     const idx = MG.levels.indexOf(lv);
     const next = MG.levels[idx + 1];
@@ -487,6 +544,23 @@
     A.slicedPair(ctx, 'pomme', w * 0.7, h * 0.5, h * 0.62, 0.7, 4);
     D.sparkle(ctx, w * 0.5, h * 0.18, h * 0.14, '#ffc928', 2);
   }
+  /** le signe infini, en or, cerné d'encre (une lemniscate) */
+  function endlessIcon(ctx, w, h) {
+    const a = Math.min(w * 0.38, h * 1.2), cx = w / 2, cy = h / 2;
+    const path = () => {
+      ctx.beginPath();
+      for (let i = 0; i <= 72; i++) {
+        const t = (i / 72) * U.TAU, d = 1 + Math.sin(t) * Math.sin(t);
+        const x = cx + (a * Math.cos(t)) / d, y = cy + (a * 1.7 * Math.sin(t) * Math.cos(t)) / d;
+        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      }
+      ctx.closePath();
+    };
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    path(); ctx.strokeStyle = D.INK; ctx.lineWidth = h * 0.3; ctx.stroke();
+    path(); ctx.strokeStyle = '#ffc928'; ctx.lineWidth = h * 0.16; ctx.stroke();
+    D.sparkle(ctx, w * 0.86, h * 0.2, h * 0.12, '#fff', 0);
+  }
   function paintHowto() {
     // sur les écrans bas (téléphone en paysage) les icônes rétrécissent pour que tout tienne sans défilement
     const u = rem() * (window.innerHeight < 560 ? 0.72 : 1);
@@ -496,6 +570,7 @@
       else if (c.dataset.icon === 'lives') D.paintInto(c, Math.round(6.2 * u), Math.round(3.4 * u), (ctx, w, h) => { for (let i = 0; i < 3; i++) A.coiffe(ctx, w * (0.17 + i * 0.33), h - 2, h - 4, 'lace'); });
       else if (c.dataset.icon === 'zones') D.paintInto(c, Math.round(5.6 * u), Math.round(3.9 * u), zonesIcon);
       else if (c.dataset.icon === 'combo') D.paintInto(c, Math.round(5.6 * u), Math.round(3.9 * u), comboIcon);
+      else if (c.dataset.icon === 'endless') D.paintInto(c, Math.round(5.6 * u), Math.round(3.9 * u), endlessIcon);
     });
   }
 
@@ -521,6 +596,12 @@
       onScore: setScore,
       onLives(lives, max, lost) { lastLives = lives; buildLives(lives, max, lost); },
       onBanner: showBanner,
+      onStage(info) {                                           // mode infini : nouvelle étape, nouvelle coiffe, nouveaux airs
+        $('#hud-goaltxt').innerHTML = stageLabel(info.stage);
+        paintGoalHat(info.tier);
+        if (!info.first) MG.audio.musicStart(info.list);
+      },
+      onStageBar(pct) { $('#hud-goalfill').style.width = pct + '%'; },
       onMood: setMood,
       onSlice(p, mode) { if (mode === 'play' || mode === 'attract') { if (mode === 'play') discover(p); } },
       onEnd: showResult,
@@ -545,6 +626,7 @@
     $('#btn-howto').addEventListener('click', () => { MG.audio.ui(); openModal('howto'); paintHowto(); });
     $('#btn-howto-ok').addEventListener('click', () => { MG.audio.ui(); closeModal('howto'); });
     $('#btn-carnet').addEventListener('click', () => { MG.audio.ui(); openModal('carnet'); renderCarnet(); });
+    $('#btn-endless').addEventListener('click', () => { MG.audio.ui(); startLevel(MG.endless.make()); });
     // « La musique » : n'apparaît que s'il y a des pistes enregistrées à créditer
     const hasTracks = !!(MG.tracks && Object.keys(MG.tracks.files).length);
     $('#btn-credits').hidden = !hasTracks;
@@ -562,8 +644,8 @@
     // jeu
     $('#btn-pause').addEventListener('click', () => { MG.audio.ui(); pause(); });
     $('#btn-resume').addEventListener('click', () => { MG.audio.ui(); resume(); });
-    $('#btn-restart').addEventListener('click', () => { MG.audio.ui(); closeModal('pause'); startLevel(current); });
-    $('#btn-quit').addEventListener('click', () => { MG.audio.ui(); go('levels'); });
+    $('#btn-restart').addEventListener('click', () => { MG.audio.ui(); closeModal('pause'); commitEndless(); startLevel(current); });
+    $('#btn-quit').addEventListener('click', () => { MG.audio.ui(); commitEndless(); go('levels'); });
     // résultat
     $('#btn-next').addEventListener('click', () => {
       MG.audio.ui();

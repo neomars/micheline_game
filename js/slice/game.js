@@ -17,7 +17,7 @@
   const ENTRIES = ['down', 'left', 'right', 'up'];
   const GRACE = 0.15;      // secondes de tolérance après qu'un produit a quitté une zone
   const COMBO_GAP = 0.6;   // un enchaînement continue si on tranche à nouveau dans ce délai
-  const TINT = { gold: '255,214,92', red: '255,72,58', white: '255,255,255' };
+  const TINT = { gold: '255,214,92', red: '255,72,58', white: '255,255,255', hot: '255,92,170' };
 
   /* ---------- caches graphiques ---------- */
   const glowCache = {};
@@ -87,6 +87,8 @@
       this.waveT = 1.0; this.slowT = 0; this.frenzyT = 0; this.frenzyAcc = 0; this.specialCd = 8;
       this.shake = 0; this.flash = 0; this.countdown = 0; this.endT = 0; this.endSent = false;
       this.lockT = 0;
+      /* mode infini : le « directeur » (endless.js) règle la difficulté et ces drapeaux d'événements en cours de partie */
+      this.dir = null; this.hotZone = -1; this.fogLevel = 0; this.fxSafe = false; this.fxDouble = false; this.fxFog = false;
       this.combo = { n: 0, t: 0, x: 0, y: 0 };
       this.pads = [0, 1, 2, 3].map(() => ({ act: 0, haz: 0, press: 0, bad: 0, wedge: 0 }));
       this.zoneInfo = [0, 1, 2, 3].map(() => ({ n: 0, haz: 0 }));
@@ -132,6 +134,7 @@
       this._emit('onBanner', 'Prêt ?', level.place, 1100);
       this._emit('onMood', 'normal', 600);
       sfx('tick');
+      if (level.endless && MG.Director) this.dir = new MG.Director(this, level);
     }
 
     pause() { if (this.mode === 'play' || this.mode === 'ready') this.paused = true; }
@@ -270,7 +273,7 @@
       st.bad = 1;
       this.whiffs++;
       this.combo.n = 0;
-      if (this.frenzyT > 0) return;                         // pendant le fest-noz, on a le droit de s'amuser
+      if (this.frenzyT > 0 || this.fxSafe) return;          // pendant le fest-noz (ou la pluie de crêpes), on a le droit de s'amuser
       this.lockT = this.level && this.level.whiffLock != null ? this.level.whiffLock : 0.28;
       sfx('miss');
     }
@@ -320,8 +323,10 @@
 
       this.sliced++;
       if (this.mode === 'play') {
-        const pts = p.pts * (this.frenzyT > 0 ? 2 : 1);
-        this._addScore(pts, cp.x, cp.y - R * 0.5, pts >= 3 ? '#ff9a1f' : pts >= 2 ? '#ffd23a' : '#ffffff');
+        // fest-noz ×2 ; en mode infini, la pluie de crêpes (×2) et la zone dorée (×2) se cumulent avec lui
+        const hot = this.hotZone === z;
+        const pts = p.pts * (this.frenzyT > 0 ? 2 : 1) * (this.fxDouble ? 2 : 1) * (hot ? 2 : 1);
+        this._addScore(pts, cp.x, cp.y - R * 0.5, hot ? '#ff8ac6' : pts >= 3 ? '#ff9a1f' : pts >= 2 ? '#ffd23a' : '#ffffff');
         this._chain(cp.x, cp.y);
       }
       if (p.kind === 'power') this._power(p, cp);
@@ -365,10 +370,10 @@
       }
     }
 
-    _addScore(pts, x, y, color) {
+    _addScore(pts, x, y, color, silent) {
       if (this.mode !== 'play') return;
       this.score += pts;
-      this._text(x, y, '+' + pts, color || '#fff', pts >= 3 ? 44 : 34);
+      if (!silent) this._text(x, y, '+' + pts, color || '#fff', pts >= 3 ? 44 : 34);
       this._emit('onScore', this.score, this.level.target);
       if (this.score >= this.level.target) this._win();
     }
@@ -397,7 +402,7 @@
     }
 
     _miss(it) {
-      if (this.frenzyT > 0) return;
+      if (this.frenzyT > 0 || this.fxSafe) return;
       this.missed++;
       const x = U.clamp(it.x, 40, this.W - 40), y = U.clamp(it.y, 70, this.H - 44);
       this.parts.push({ type: 'cross', x, y, age: 0, life: 1.0, size: 22 });
@@ -435,6 +440,7 @@
       this.endT = 1.5;
       this.queue.length = 0;
       this.result = { win: false, stars: 0 };
+      if (this.dir) this.dir.stop();
       sfx('lose');
       this._emit('onMood', 'sad', 4000);
     }
@@ -442,11 +448,13 @@
     _finish() {
       this.endSent = true;
       const r = this.result || { win: false, stars: 0 };
-      this._emit('onEnd', {
+      const out = {
         win: r.win, stars: r.stars, score: this.score, target: this.level.target, levelId: this.level.id,
         sliced: this.sliced, missed: this.missed, bestCombo: this.bestCombo, lives: this.lives, maxLives: this.level.lives,
         whiffs: this.whiffs, time: this.time,
-      });
+      };
+      if (this.dir) Object.assign(out, this.dir.summary());       // mode infini : étape atteinte, rang, durée
+      this._emit('onEnd', out);
     }
 
     /* ------------------------------------------------------------------
@@ -643,6 +651,7 @@
       this.shake = Math.max(0, this.shake - rdt * 2.2);
       this.flash = Math.max(0, this.flash - rdt * 2.6);
       if (this.lockT > 0) this.lockT = Math.max(0, this.lockT - rdt);
+      this.fogLevel += ((this.fxFog ? 1 : 0) - this.fogLevel) * Math.min(1, rdt * 2.5);
       if (this.combo.n > 0 && this.real - this.combo.t > COMBO_GAP) this.combo.n = 0;
 
       if (this.slowT > 0) this.slowT -= rdt;
@@ -660,6 +669,7 @@
           sfx('go');
         }
       } else if (this.mode === 'play') {
+        if (this.dir) this.dir.update(rdt);
         this._spawner(dt);
       } else if (this.mode === 'attract') {
         this._attractSpawner(dt);
@@ -704,7 +714,7 @@
 
     _updatePads(rdt) {
       const k = Math.min(1, rdt * 14);
-      const active = this.mode === 'play' || this.mode === 'ready';
+      const active = (this.mode === 'play' || this.mode === 'ready') && !this.fxFog;        // dans la brume, les zones ne s'éclairent plus
       for (let z = 0; z < 4; z++) {
         const st = this.pads[z], info = this.zoneInfo[z];
         st.act += ((active && info.n > 0 ? 1 : 0) - st.act) * k;
@@ -746,8 +756,8 @@
       }
     }
 
-    _text(x, y, str, color, size) {
-      this.texts.push({ x: U.clamp(x, 40, this.W - 40), y: Math.max(60, y), vy: -55, text: str, color, size, age: 0, life: 0.95 });
+    _text(x, y, str, color, size, life) {
+      this.texts.push({ x: U.clamp(x, 40, this.W - 40), y: Math.max(60, y), vy: life > 1.5 ? -28 : -55, text: str, color, size, age: 0, life: life || 0.95 });
       if (this.texts.length > 14) this.texts.shift();
     }
 
@@ -765,6 +775,7 @@
         ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
       }
       this.scene.draw(ctx, this.sceneT);
+      if (this.fogLevel > 0.01) this._drawFog(ctx, W, H);
 
       // taches de jus
       for (const d of this.decals) {
@@ -793,16 +804,33 @@
       this._drawPower(ctx, W, H);
     }
 
+    /** brume (événement du mode infini) : un voile clair et quelques bancs qui dérivent, derrière les produits */
+    _drawFog(ctx, W, H) {
+      const a = this.fogLevel, t = this.sceneT, sp = glowSprite('rgba(255,255,255,0.85)');
+      ctx.fillStyle = 'rgba(222,233,248,' + 0.36 * a + ')';
+      ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 5; i++) {
+        const s = Math.max(W, H) * (0.55 + 0.12 * (i % 3));
+        const x = ((t * (16 + i * 6) + i * W * 0.43) % (W + s)) - s * 0.5;
+        const y = H * (0.18 + 0.17 * i) + Math.sin(t * 0.5 + i * 2.1) * H * 0.04;
+        ctx.globalAlpha = 0.55 * a;
+        ctx.drawImage(sp, x - s / 2, y - s * 0.3, s, s * 0.6);
+      }
+      ctx.globalAlpha = 1;
+    }
+
     /** diagonales, projecteurs des zones occupées et éclair de la zone qui vient d'être tranchée */
     _drawZones(ctx, W, H) {
       const hint = this.level && this.level.hint != null ? this.level.hint : 1;
       for (let z = 0; z < 4; z++) {
         const st = this.pads[z];
         const gold = st.act * (1 - st.haz) * 0.4 * hint, red = st.haz * 0.38, white = st.wedge * 0.34;
-        if (gold < 0.01 && red < 0.01 && white < 0.01) continue;
+        const hot = z === this.hotZone ? 0.4 + 0.12 * Math.sin(this.real * 6) : 0;           // zone dorée (rose, pour ne pas la confondre avec le projecteur doré)
+        if (gold < 0.01 && red < 0.01 && white < 0.01 && hot < 0.01) continue;
         ctx.save();
         this._wedge(ctx, z);
         ctx.clip();
+        if (hot >= 0.01) { ctx.globalAlpha = hot; ctx.fillStyle = this._grad.hot[z]; ctx.fillRect(0, 0, W, H); }
         if (gold >= 0.01) { ctx.globalAlpha = gold; ctx.fillStyle = this._grad.gold[z]; ctx.fillRect(0, 0, W, H); }
         if (red >= 0.01) { ctx.globalAlpha = red; ctx.fillStyle = this._grad.red[z]; ctx.fillRect(0, 0, W, H); }
         if (white >= 0.01) {
@@ -893,6 +921,33 @@
         ctx.restore();
       }
       ctx.globalAlpha = 1;
+      if (this.hotZone >= 0) this._drawHotBadge(ctx, r0);
+    }
+
+    /** « ×2 » rose entre la touche de la zone dorée et le centre de l'écran */
+    _drawHotBadge(ctx, r0) {
+      const pos = this.pad.pos[this.hotZone], dx = this.W / 2 - pos.x, dy = this.H / 2 - pos.y, d = Math.hypot(dx, dy) || 1;
+      const off = r0 * 2.15, pulse = 1 + 0.08 * Math.sin(this.real * 9), br = r0 * 0.74 * pulse;
+      ctx.save();
+      ctx.translate(pos.x + (dx / d) * off, pos.y + (dy / d) * off);
+      ctx.globalAlpha = 0.5 + 0.3 * Math.sin(this.real * 6);
+      ctx.strokeStyle = '#ff5ca8';
+      ctx.lineWidth = r0 * 0.16;
+      D.circle(ctx, 0, 0, br * 1.35);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      D.circle(ctx, 0, 0, br);
+      D.fillStroke(ctx, '#ff5ca8', r0 * 0.1, INK);
+      ctx.font = Math.round(br * 1.02) + 'px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = br * 0.26;
+      ctx.strokeStyle = INK;
+      ctx.strokeText('×2', 0, br * 0.06);
+      ctx.fillStyle = '#fff';
+      ctx.fillText('×2', 0, br * 0.06);
+      ctx.restore();
     }
 
     _drawItems(ctx) {
@@ -1060,6 +1115,8 @@
       const list = [];
       if (this.frenzyT > 0) list.push({ label: 'FEST-NOZ  ×2', f: this.frenzyT / POWER_SECONDS, c1: '#ffe07a', c2: '#ff9a1f' });
       if (this.slowT > 0) list.push({ label: 'MARÉE BASSE', f: this.slowT / POWER_SECONDS, c1: '#9ae8ff', c2: '#2aa7c9' });
+      const ev = this.dir && this.dir.badge();                 // mode infini : l'événement en cours (pluie de crêpes, banc d'oursins…)
+      if (ev) list.push(ev);
       if (!list.length) return;
       const k = Math.max(1, this.pad.r / 44);
       const w = Math.min(230 * k, W * 0.6), h = 38 * k;
@@ -1091,6 +1148,7 @@
         sliced: this.sliced, missed: this.missed, whiffs: this.whiffs, W: this.W, H: this.H, R: this.R, timeScale: this.timeScale,
         slowT: this.slowT, frenzyT: this.frenzyT, paused: this.paused, lockT: this.lockT, combo: this.combo.n,
         zones: this.zoneInfo.map((z) => z.n + '/' + z.haz).join(' '),
+        stage: this.dir ? this.dir.stage : 0, event: this.dir && this.dir.ev ? this.dir.ev.id : '', hotZone: this.hotZone, fog: +this.fogLevel.toFixed(2),
       };
     }
   }
