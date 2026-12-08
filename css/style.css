@@ -186,10 +186,10 @@ body.kb .link:focus { --ring: 0 0 0 .26rem var(--white), 0 0 0 .5rem var(--red);
 .logo-tag::before { inset: 0; background: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - 1rem) 50%, 100% 100%, 0 100%, 1rem 50%); }
 .logo-tag::after { inset: .2rem .16rem; background: var(--red); clip-path: polygon(0 0, 100% 0, calc(100% - 1rem) 50%, 100% 100%, 0 100%, 1rem 50%); }
 .logo-tag .gwenn { font-size: .62rem; }
-.game-cards { display: flex; flex-wrap: wrap; gap: 2.4rem; justify-content: center; }
+.game-cards { display: flex; flex-wrap: nowrap; gap: 2.4rem; justify-content: center; max-width: 100%; }
 .game-card {
   --hs: 0 var(--sh) 0 var(--ink);
-  pointer-events: auto; position: relative; width: 25rem; max-width: 84vw; padding: 0 0 1.1rem; display: flex; flex-direction: column; align-items: center; gap: .4rem;
+  pointer-events: auto; position: relative; flex: 0 1 25rem; min-width: 0; padding: 0 0 1.1rem; display: flex; flex-direction: column; align-items: center; gap: .4rem;
   border: var(--bw) solid var(--ink); border-radius: 1.5rem; background: var(--dots), var(--paper); color: var(--navy); box-shadow: var(--hs), var(--ring);
   text-align: center; overflow: hidden; cursor: pointer; transition: transform .14s;
 }
@@ -213,7 +213,7 @@ body.kb .link:focus { --ring: 0 0 0 .26rem var(--white), 0 0 0 .5rem var(--red);
 /* Micheline vit dans le coin bas-gauche, sa bulle au-dessus de sa coiffe (jamais sur les cartes). */
 .mascot-wrap { position: absolute; left: var(--mx); bottom: var(--my); display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; pointer-events: none; z-index: 1; }
 .bubble {
-  position: relative; margin-left: .3rem; max-width: min(11.5rem, calc(50vw - 28rem - var(--mx))); font-family: var(--display); font-size: 1.1rem; line-height: 1.15; color: var(--navy); text-wrap: balance;
+  position: relative; margin-left: .3rem; max-width: min(11.5rem, calc(50vw - 40rem - var(--mx))); font-family: var(--display); font-size: 1.1rem; line-height: 1.15; color: var(--navy); text-wrap: balance;
   background: var(--white); border: .25rem solid var(--ink); border-radius: 1.1rem; padding: .6rem .9rem .5rem; box-shadow: 0 .3rem 0 var(--ink); animation: bob 3.2s ease-in-out infinite;
 }
 .bubble::after { content: ''; position: absolute; left: 3.6rem; bottom: -.82rem; width: 1.1rem; height: 1.1rem; background: var(--white); border-right: .25rem solid var(--ink); border-bottom: .25rem solid var(--ink); transform: rotate(45deg); border-bottom-right-radius: .25rem; }
@@ -229,6 +229,8 @@ body.kb .link:focus { --ring: 0 0 0 .26rem var(--white), 0 0 0 .5rem var(--red);
 #screen-levels .bar > :last-child { justify-self: end; }
 /* Galett'Breizh : le mode infini et le carnet des produits sont ceux du jeu 1 */
 body[data-game="2"] #screen-levels .bar-actions { display: none; }
+/* Empil'Breizh a son mode infini, mais pas de carnet des produits */
+body[data-game="3"] #btn-carnet { display: none; }
 /* mode infini : le bouton doré à côté du carnet */
 .bar-actions { display: flex; align-items: center; gap: .8rem; }
 .pill.gold { display: inline-flex; align-items: center; gap: .45em; background: linear-gradient(#fff6b8, var(--yellow) 72%); }
@@ -293,6 +295,8 @@ body[data-mode="endless"] .goal-txt { display: inline; }              /* mode in
 body[data-mode="endless"] .goal-bar i { background: repeating-linear-gradient(135deg, #6fe3ff 0 .5rem, #2aa7c9 .5rem 1rem); }
 /* Galett'Breizh : la barre dit combien de morceaux sont sur les assiettes, et le pot de poivre compte les coups restants */
 body[data-mode="galette"] .goal-txt { display: inline; min-width: 3.2ch; }
+/* Empil'Breizh : la barre dit combien de lignes sont faites sur le but du quai (en mode infini : l'avancée vers le niveau suivant) */
+body[data-mode="empil"] .goal-txt { display: inline; min-width: 3.2ch; }
 .peppers { display: none; align-items: center; gap: .3rem; line-height: 1; color: var(--cream); }
 .peppers canvas { flex: none; }
 .peppers b { font-family: var(--display); font-weight: 400; font-size: 1.6rem; min-width: 1.7ch; text-align: left; letter-spacing: .02em; }
@@ -355,6 +359,8 @@ body[data-screen="levels"] .tune-tag { bottom: var(--tag-lift, calc(var(--my) + 
 body[data-mode="galette"][data-screen="play"] .tune-tag { left: 50%; bottom: auto; top: calc(var(--my) + env(safe-area-inset-top, 0px) + .5rem); transform: translateX(-50%); max-width: 19rem; animation-name: tuneIn; }
 body[data-mode="galette"][data-screen="play"] .tune-tag.out { transform: translateX(-50%) translateY(-.6rem); }
 @media (max-width: 899px) { body[data-mode="galette"][data-screen="play"] .tune-tag { display: none; } }
+/* Empil'Breizh au doigt : la croix de direction est en bas à gauche, à la place du ticket */
+body.touch[data-mode="empil"][data-screen="play"]:not(.kb) .tune-tag { display: none; }
 /* en portrait, la flèche du bas prend le milieu du bas de l'écran : pas de place pour le ticket pendant la partie */
 @media (max-aspect-ratio: 1/1) { body[data-screen="play"] .tune-tag { display: none; } }
 
@@ -431,7 +437,8 @@ body.kb .credit:focus { transform: scale(1.02); }
 /* ---------- Galett'Breizh au doigt : croix de direction à gauche, poivre à droite (seulement sur un écran tactile sans clavier) ---------- */
 .pad2 { display: none; position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; justify-content: space-between; align-items: flex-end; pointer-events: none;
   padding: 0 calc(var(--mx) + env(safe-area-inset-right, 0px)) calc(var(--my) + env(safe-area-inset-bottom, 0px)) calc(var(--mx) + env(safe-area-inset-left, 0px)); }
-body.touch[data-mode="galette"][data-screen="play"]:not(.kb) .pad2 { display: flex; }
+body.touch[data-mode="galette"][data-screen="play"]:not(.kb) .pad2,
+body.touch[data-mode="empil"][data-screen="play"]:not(.kb) .pad2 { display: flex; }
 .dpad { position: relative; width: 10.2rem; height: 10.2rem; flex: none; }
 .dp { position: absolute; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; padding: 0; pointer-events: auto; touch-action: none; cursor: pointer;
   background: rgba(255, 244, 214, .88); color: var(--navy); border: .22rem solid var(--ink); border-radius: .9rem; box-shadow: 0 .25rem 0 var(--ink); }
@@ -454,14 +461,18 @@ body[data-screen="play"] .keys { display: none; }
 
 /* ---------- formats : grands écrans larges, tablettes, téléphones ---------- */
 @media (max-width: 1099px), (max-height: 599px) { .mascot-wrap { display: none; } }
+/* trois cartes de jeu côte à côte occupent toute la largeur d'un écran 16:9 : Micheline ne se montre que s'il reste de la place sur les côtés */
+@media (max-aspect-ratio: 11/5) { .mascot-wrap { display: none; } }
 /* même seuil que la taille de police en portrait (plus haut) : sinon une tablette en portrait ou une fenêtre étroite et haute avait
    la grosse police du téléphone mais la mise en page du grand écran, et les cartes de niveau n'y tenaient plus */
 @media (max-width: 760px), (max-aspect-ratio: 1/1) {
-  .game-cards { flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 1.2rem; }
-  .game-card { width: min(24rem, 90vw); }
-  .card-art { height: 7rem; }
-  .card-desc { min-height: 0; }
-  .logo-title { font-size: min(7.6rem, 21vw); }
+  .game-cards { flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 1rem; }
+  .game-card { flex: none; width: min(24rem, 90vw); }
+  .card-art { height: 5.2rem; }
+  .card-desc { display: none; }
+  #screen-hub { overflow-x: hidden; overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
+  .hub { gap: 1.1rem; }
+  .logo-title { font-size: min(6.4rem, 18vw); }
   .bar-title { font-size: 2.3rem; }
   .keys { display: none !important; }
   /* cartes de niveau empilées, vignette à gauche */
@@ -504,6 +515,7 @@ body[data-screen="play"] .keys { display: none; }
   .hud-right .icon-btn { width: 2.7rem; height: 2.7rem; }
   .peppers b { font-size: 1.15rem; }
   body[data-mode="galette"] .goal-txt, body[data-mode="galette"] #hud-goalhat { display: none; }
+  body[data-mode="empil"] .goal-txt { display: none; }
   body[data-mode="galette"] .goal-bar { width: 4.2rem; }
   body[data-mode="galette"] .hud-left, body[data-mode="galette"] .hud-right { gap: .4rem; }
   .banner-title { font-size: min(8rem, 17vw); }
@@ -517,7 +529,7 @@ body[data-screen="play"] .keys { display: none; }
   .panel-foot { padding: .8rem 1rem 1.5rem; gap: .6rem .9rem; }
   .panel-foot .btn { font-size: 1.35rem; }
 }
-/* téléphone en paysage (écran court) : les deux cartes de jeu restent côte à côte au lieu de s'empiler hors de l'écran */
+/* téléphone en paysage (écran court) : les trois cartes de jeu restent côte à côte au lieu de s'empiler hors de l'écran */
 @media (max-height: 560px) and (min-aspect-ratio: 1/1) {
   .game-cards { flex-direction: row; flex-wrap: nowrap; align-items: stretch; }
 }
@@ -531,7 +543,7 @@ body[data-screen="play"] .keys { display: none; }
   .card-art { height: 6.2rem; }
   .card-name { font-size: 1.9rem; }
   .game-cards { gap: 1.4rem; }
-  .game-card { width: min(20rem, 44vw); padding-bottom: .8rem; }
+  .game-card { flex: 0 1 20rem; width: auto; padding-bottom: .8rem; }
   .panel-head { min-height: 3.6rem; padding-top: .4rem; padding-bottom: .6rem; }
   .panel-title { font-size: 2.2rem; }
   .panel-body { padding: .8rem 1.2rem 1.1rem; gap: .5rem; }
