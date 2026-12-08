@@ -28,7 +28,7 @@
           <canvas class="card-art" id="art-game1" aria-hidden="true"></canvas>
           <span class="badge">Jeu 1</span>
           <span class="card-name">Tranch’Breizh</span>
-          <span class="card-desc">Tranche les produits de Bretagne avant qu’ils ne tombent. Trois coiffes à gagner.</span>
+          <span class="card-desc">Tranche les produits de Bretagne avant qu’ils ne tombent. Trois coiffes à gagner, et un mode infini.</span>
           <span class="btn card-go">Jouer</span>
         </button>
         <div class="game-card g2 locked" id="btn-game2" role="button" tabindex="0" aria-disabled="true">
@@ -53,7 +53,12 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <h2 class="bar-title">Choisis ta coiffe</h2>
-      <button class="pill" id="btn-carnet" type="button">Carnet</button>
+      <div class="bar-actions">
+        <button class="pill gold" id="btn-endless" type="button" aria-label="Mode infini : tiens le plus longtemps possible, d’étape en étape">
+          <svg class="inf" viewBox="0 0 28 14" aria-hidden="true"><path d="M14 7C11.6 3.2 9.4 1.8 7 1.8a5.2 5.2 0 0 0 0 10.4c2.4 0 4.6-1.4 7-5.2s4.6-5.2 7-5.2a5.2 5.2 0 0 1 0 10.4c-2.4 0-4.6-1.4-7-5.2z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>Mode infini
+        </button>
+        <button class="pill" id="btn-carnet" type="button">Carnet</button>
+      </div>
     </header>
     <div class="levels" id="level-grid"></div>
     <footer class="bar-foot">
@@ -143,6 +148,7 @@
           <li><canvas data-icon="lives" aria-hidden="true"></canvas><p>Un produit qui tombe fait perdre <b>une coiffe</b>. Tu en as trois.</p></li>
           <li><span class="duo"><canvas data-prod="bolee" aria-hidden="true"></canvas><canvas data-prod="kouign_or" aria-hidden="true"></canvas></span><p><b>Bolée de cidre :</b> le temps ralentit. <b><span class="nw">Kouign-amann</span> doré :</b> <span class="nw">fest-noz</span>, points ×2 !</p></li>
           <li><canvas data-hat="gold" aria-hidden="true"></canvas><p>Atteins l’objectif pour gagner la coiffe : <b>bronze, argent, puis or</b>.</p></li>
+          <li class="wide"><canvas data-icon="endless" aria-hidden="true"></canvas><p><b>Mode infini</b> (bouton en haut) : pas d’objectif, tiens le plus longtemps possible ! Le lieu change à chaque étape et un fest-noz la conclut. Surprises : <b>pluie de crêpes</b>, <b>zone ×2</b>, <b>brume</b>, <b>banc d’oursins</b>.</p></li>
         </ul>
         <button class="btn" id="btn-howto-ok" type="button" data-nav-default>C’est parti !</button>
       </div>
@@ -200,6 +206,7 @@
 <script src="js/art/scenes.js"></script>
 <script src="js/slice/sprites.js"></script>
 <script src="js/slice/levels.js"></script>
+<script src="js/slice/endless.js"></script>
 <script src="js/slice/game.js"></script>
 <script src="js/core/tracks.js"></script>
 <script src="js/core/recorded.js"></script>

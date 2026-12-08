@@ -20,6 +20,7 @@ Des produits de Bretagne sont lancés en l’air. L’écran est partagé en **q
 - **Combos** : trancher trois produits (ou plus) coup sur coup donne des points bonus.
 - **Bonus rares** : la *bolée de cidre* ralentit le temps (« Marée basse »), le *kouign-amann doré* lance le fest-noz (points ×2).
 - **Carnet des produits** : chaque produit tranché pour la première fois s’y inscrit, avec sa petite anecdote.
+- **Mode infini** : une partie sans objectif, d’étape en étape (voir plus bas).
 
 ### Les niveaux : trois coiffes bigoudènes, trois lieux
 
@@ -30,6 +31,28 @@ Des produits de Bretagne sont lancés en l’air. L’écran est partagé en **q
 | **Or** | **Mont-Saint-Michel** | 200 points | le Mont illuminé sous les étoiles, rythme endiablé : seuls les experts tiennent |
 
 Atteindre l’objectif remporte la coiffe du niveau et débloque la suivante. Jusqu’à **3 étoiles** par niveau (3 : aucune coiffe perdue, 2 : au moins deux coiffes restantes, 1 : le reste). Les scores, étoiles, niveaux débloqués et le carnet sont **sauvegardés dans le navigateur** (le lien « Tout débloquer » en bas de l’écran des niveaux donne accès aux trois coiffes tout de suite).
+
+### Le mode infini : « Le Tour de Bretagne »
+
+Le bouton doré **∞ Mode infini** (en haut de l’écran des niveaux, à côté du carnet) lance une partie **sans objectif** : on tient le plus longtemps possible, et la partie s’arrête quand la dernière coiffe tombe. Pour que ça ne devienne jamais monotone, tout change en cours de route :
+
+- **Des étapes de 48 s.** À chaque étape, le décor, la coiffe affichée et la musique changent : Cancale, Saint-Malo, Mont-Saint-Michel, puis on repart de Cancale… en plus difficile. Une barre bleue dans l’interface montre l’avancée de l’étape (et son numéro).
+- **Une difficulté en dents de scie.** Elle monte pendant l’étape, retombe un peu au début de la suivante (le temps de souffler) et les produits se diversifient, comme de Bronze à Or. Elle plafonne vers la 8ᵉ étape, au-delà du niveau Or.
+- **Un fest-noz à la fin de chaque étape** : six secondes de produits en pagaille, points ×2, sans rien perdre. Un **bonus d’étape parfaite** récompense celui qui n’a perdu aucune coiffe pendant l’étape.
+- **Une coiffe regagnée** à chaque étape (jusqu’à trois).
+- **Des surprises**, une ou deux par étape (jamais deux fois la même de suite) :
+
+| Événement | Ce qui se passe |
+|---|---|
+| **Pluie de crêpes** (6,5 s) | des crêpes par grappes, points ×2, rien ne se perd et les touches ne se bloquent pas |
+| **Zone ×2** (14 s) | une zone brille en rose et vaut le double ; elle change toutes les 3,4 s : trancher tout de suite, ou attendre que les produits y passent ? |
+| **Brume sur la baie** (11 s) | les zones ne s’éclairent plus : il faut lire l’écran |
+| **Banc d’oursins** (10 s) | les oursins pleuvent ; +25 points si on n’en touche aucun |
+
+- **Des rangs** pour sentir qu’on progresse : Mousse, Matelot, Pêcheur, Corsaire, Maître crêpier, Capitaine, Amiral de Saint-Malo, Gardien du Mont, Légende bretonne (de 40 à 1 500 points).
+- **Un record** (score, et étape la plus lointaine) sauvegardé dans le navigateur. « Nouveau record ! » s’affiche en pleine partie au moment où on le dépasse ; quitter par le menu pause compte aussi.
+
+**Régler le mode infini** : tout est en haut de `js/slice/endless.js` : `STAGE_LEN` (durée d’une étape), `CURVE` (la courbe de difficulté : rythme, nombre de produits, oursins, vitesse, aide des zones), `EVENTS` (durée, première étape où ils peuvent arriver, poids du tirage) et `RANKS` (seuils des rangs). `node tools/simulate-endless.js` (avec Playwright) fait jouer des joueurs virtuels, du débutant à l’expert, et affiche la durée des parties, l’étape atteinte et le score : de quoi vérifier un réglage sans jouer cent parties.
 
 ### Commandes
 
@@ -155,10 +178,12 @@ js/art/ui-art.js      coiffes bigoudènes, Micheline la mascotte, étoiles, cade
 js/art/scenes.js      décors : Cancale, Saint-Malo, le Mont-Saint-Michel
 js/slice/sprites.js   produits pré-dessinés + moitiés tranchées
 js/slice/levels.js    les trois niveaux (objectif, rythme, produits, dangers)
+js/slice/endless.js   le mode infini : étapes, difficulté, événements surprise, rangs
 js/slice/game.js      le moteur de Tranch’Breizh (zones, touches, combos, vies, bonus)
 js/ui.js              écrans, HUD, progression, carnet, clavier et télécommande
 js/main.js            démarrage
 tools/gallery.html    galerie de développement : tous les dessins sur une page
+tools/simulate-endless.js  joueurs virtuels pour régler la difficulté du mode infini (Node + Playwright)
 tools/make-music.py   prépare music/ : téléchargement, découpe, volume, MP3, crédits (voir « La musique »)
 tools/music-sources.json  les pistes : sources, licences, découpe, listes de lecture
 music/                les pistes MP3 et CREDITS.md (auteurs et licences)
