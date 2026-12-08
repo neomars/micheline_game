@@ -505,6 +505,9 @@
     $('#tune-name').textContent = t.title;
     $('#tune-sub').textContent = t.sub;
     tag.classList.remove('out');
+    /* écran des lieux : le ticket se pose juste au-dessus des liens du bas, qu'il recouvrirait sinon (offsetTop : mesure sans effet de l'animation d'entrée de l'écran) */
+    const foot = $('#screen-levels .bar-foot');
+    if (foot && foot.offsetParent) tag.style.setProperty('--tag-lift', (foot.offsetParent.clientHeight - foot.offsetTop + 6) + 'px');
     tag.hidden = true; void tag.offsetWidth; tag.hidden = false;
     clearTimeout(tuneT);
     tuneT = setTimeout(() => { tag.classList.add('out'); tuneT = setTimeout(() => { tag.hidden = true; }, 600); }, 5200);

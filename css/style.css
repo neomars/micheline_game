@@ -349,6 +349,8 @@ body[data-screen="play"] .tune-tag.out { transform: translateY(.6rem); }
 @keyframes tuneIn { from { opacity: 0; transform: translateX(-50%) translateY(.8rem); } to { opacity: 1; transform: translateX(-50%); } }
 body[data-screen="play"] .tune-tag { animation-name: tuneInPlay; }
 @keyframes tuneInPlay { from { opacity: 0; transform: translateY(.8rem); } to { opacity: 1; transform: none; } }
+/* écran des lieux : le ticket se pose juste au-dessus des liens du bas (« Comment jouer ? »…) au lieu de les recouvrir ; ui.js règle --tag-lift */
+body[data-screen="levels"] .tune-tag { bottom: var(--tag-lift, calc(var(--my) + env(safe-area-inset-bottom, 0px))); }
 /* Galett'Breizh : les assiettes occupent le bas de l'écran, le ticket passe en haut, entre les deux plaques (et disparaît quand la place manque) */
 body[data-mode="galette"][data-screen="play"] .tune-tag { left: 50%; bottom: auto; top: calc(var(--my) + env(safe-area-inset-top, 0px) + .5rem); transform: translateX(-50%); max-width: 19rem; animation-name: tuneIn; }
 body[data-mode="galette"][data-screen="play"] .tune-tag.out { transform: translateX(-50%) translateY(-.6rem); }
