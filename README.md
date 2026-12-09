@@ -1,11 +1,12 @@
 # Micheline — les jeux bretons
 
-Un jeu vidéo **deux-en-un**, tout en **affiche bretonne** (encre bleu marine, papier crème, rouge et jaune, rayures gwenn-ha-du, hermines, triskell, fanions), 100 % Bretagne. Il est pensé pour être joué **à la télécommande** (Fire TV), et reste jouable au clavier, à la souris et au doigt.
+Un jeu vidéo **trois-en-un**, tout en **affiche bretonne** (encre bleu marine, papier crème, rouge et jaune, rayures gwenn-ha-du, hermines, triskell, fanions), 100 % Bretagne. Il est pensé pour être joué **à la télécommande** (Fire TV), et reste jouable au clavier, à la souris et au doigt.
 
 | | Jeu | État |
 |---|---|---|
 | 1 | **Tranch’Breizh** — un jeu de coupe façon *Fruit Ninja*, où les fruits sont remplacés par des produits bretons | jouable |
 | 2 | **Galett’Breizh** — un jeu de plateformes façon *BurgerTime* (1982), où les burgers sont des galettes | jouable |
+| 3 | **Empil’Breizh** — un jeu d’empilage façon *Tetris*, où l’on range des caisses de produits bretons sur les quais | jouable |
 
 ## Tranch’Breizh
 
@@ -108,6 +109,48 @@ Chaque victoire débloque le lieu suivant. Après le Mont-Saint-Michel, **Niveau
 Pour monter ou descendre, il suffit d’appuyer sur ↑ ou ↓ à côté d’une échelle : Micheline y est attirée. Un appui très bref avance quand même d’un demi-pas (certaines télécommandes envoient « appuyé » et « relâché » d’un coup). Sur un écran tactile sans clavier, la **croix de direction** (on peut glisser le doigt d’une flèche à l’autre) et le bouton **Poivre** s’affichent de part et d’autre de la grille ; en portrait, la grille est plus petite : le jeu le suggère une fois, la tourner en paysage est plus confortable.
 
 **Régler Galett’Breizh** : les dispositions (planchers, échelles, piles, départ) sont dans `DEFS` en haut de `js/galette/levels.js`, la montée en difficulté d’un tour à l’autre (nombre d’ennemis, vitesse, durée de l’étourdissement) dans `G.round`, et les réglages de jeu (vitesses, poivre, points, vies, délais d’arrivée des ennemis) dans la table `CFG` de `js/galette/game.js`. `node tools/simulate-galette.js` vérifie les dispositions puis fait jouer un robot (qui marche sur les galettes et lance du poivre, mais ne fuit pas) : victoires, durée, vies restantes, score. Ses résultats sont un plancher pour un joueur attentif ; avec `ENEMIES=0`, un niveau qu’il ne finit pas est cassé.
+
+## Empil’Breizh
+
+Un jeu d’empilage façon **Tetris**, sur les quais des ports bretons. Des **caisses de produits du pays** tombent dans un puits de dix colonnes et vingt rangées : on les fait tourner, on les glisse et on les range pour **remplir des lignes entières**, qui disparaissent. Si le tas déborde en haut du puits, une coiffe s’envole.
+
+- **Sept sortes de caisses**, chacune d’une couleur et d’un produit : *Sardines* (la barre de quatre), *Beurre salé* (le carré), *Oignons rosés* (le T), *Algues* (le S), *Homards* (le Z), *Faïence* (le J) et *Kouign-amann* (le L). Elles sortent d’un **sac** : chaque série de sept contient les sept sortes, une fois chacune, dans un ordre mélangé. Il ne se passe donc jamais plus de douze caisses sans voir une barre de sardines.
+- **À l’écran** : le puits, un **fantôme** transparent qui montre où la caisse atterrira, et les **trois caisses suivantes** (deux sur un petit écran), avec le score, les lignes, le niveau et la série en cours.
+- **Rotation à la moderne** : quand une caisse tourne contre un mur ou contre le tas, elle se décale d’une ou deux cases pour rentrer (les « rebonds » du système de rotation standard). On peut donc la tourner même tout contre le bord, ou la glisser sous un surplomb. Une rotation demandée pendant l’apparition de la caisse est prise en compte dès qu’elle apparaît.
+- **Un moment pour se rattraper** : une caisse posée a une demi-seconde pour glisser ou tourner encore avant de se figer (le délai repart après chaque mouvement, quinze fois au plus).
+- **Pas de caisse en réserve** : la télécommande n’a pas assez de touches, il n’y a donc pas de « hold ».
+- **Points** : 100, 300, 500 ou 800 pour 1, 2, 3 ou 4 lignes d’un coup (le « Kouign-amann »), **multipliés par le niveau** ; 4 lignes deux fois de suite valent une fois et demie plus ; une **série** de caisses qui font chacune au moins une ligne ajoute 50 × la série × le niveau ; 1 point par rangée en descente rapide, 2 en chute directe ; et **500 par coiffe gardée** quand on gagne.
+- **Le niveau** monte toutes les dix lignes et la chute accélère (une rangée par seconde au niveau 1, plus de dix par seconde au niveau 13).
+- **Trois coiffes = trois vies** : quand le puits déborde, une coiffe s’envole, le puits est vidé et on repart (les lignes déjà faites restent comptées). Jusqu’à **3 étoiles** par quai (3 : aucune coiffe perdue, 2 : une, 1 : plus).
+
+### Les quais et les tours
+
+| Coiffe | Quai | Lignes à faire | Niveau de départ | Ambiance |
+|---|---|---|---|---|
+| **Bronze** | **Cancale** : le quai des huîtres | 20 | 1 | la cadence reste douce, pour s’échauffer |
+| **Argent** | **Saint-Malo** : le port de la cité corsaire | 30 | 3 | les caisses arrivent plus vite |
+| **Or** | **Mont-Saint-Michel** : au pied du Mont | 40 | 5 | la cadence file : pour les experts |
+
+Faire toutes les lignes d’un quai remporte sa coiffe et débloque le quai suivant (le premier est ouvert d’emblée). Après le Mont-Saint-Michel, **Niveau suivant** refait le tour de Bretagne en plus dur : cinq lignes de plus et deux niveaux de plus par tour (treize au plus au départ). Scores, étoiles et quais débloqués sont sauvegardés dans le navigateur, comme pour les autres jeux ; le lien « Tout débloquer » de l’écran des quais ouvre les trois d’un coup.
+
+### Le mode infini
+
+Le bouton doré **∞ Mode infini** (en haut de l’écran des quais) lance une partie **sans objectif** : on tient le plus longtemps possible, jusqu’à la dernière coiffe. Le niveau monte toutes les dix lignes ; **tous les trois niveaux, le lieu change** (décor, coiffe affichée, musique) : Cancale, Saint-Malo, Mont-Saint-Michel, puis on repart de Cancale, toujours plus vite. Vers le niveau 20, la caisse tombe presque instantanément : le délai de blocage est alors la seule marge. Le **record** (le score) est gardé dans le navigateur, et « Nouveau record ! » s’affiche à la fin de la partie quand on le dépasse.
+
+### Commandes
+
+| Action | Télécommande Fire TV | Clavier | Tactile |
+|---|---|---|---|
+| Glisser la caisse (**tenir** pour qu’elle continue) | ← → du pavé directionnel | flèches (ou `A` `D` — `Q` `D` en AZERTY) | croix de direction à l’écran |
+| Descente rapide (la tenir) | ↓ | ↓ (ou `S`) | ↓ de la croix |
+| Tourner (sens des aiguilles d’une montre) | ↑ | ↑ (ou `W` — `Z` en AZERTY) | ↑ de la croix |
+| Tourner dans l’autre sens | – | `X` | – |
+| Lâcher d’un coup (chute directe) | Sélection (rond du milieu) | `Entrée` ou `Espace` | bouton **Lâcher** |
+| Pause | Retour, Menu ou Lecture/Pause | `Échap`, `Retour arrière` ou `P` | bouton ⏸ |
+
+Les flèches se **tiennent** : après un court délai (0,17 s) la caisse glisse d’une case tous les 0,05 s, comme sur une console. Sur un écran tactile sans clavier, la **croix de direction** (on peut glisser le doigt d’une flèche à l’autre) et le bouton **Lâcher** s’affichent à l’écran, et le puits se réduit pour leur laisser la place. Le lien « Comment jouer ? » de l’écran des quais rappelle ces commandes (l’aide s’ouvre aussi toute seule la première fois).
+
+**Régler Empil’Breizh** : les règles pures (pièces, rebonds de rotation, sac, gravité, points, quais et tours) sont dans `js/empil/levels.js` — la table `CFG` (répétition des flèches, descente rapide, délai de blocage, vies, lignes par niveau, caisses annoncées) et la fonction `gravity()` — et le moteur (phases, délais, effets) dans `js/empil/game.js`. `node tools/simulate-empil.js` fait jouer un robot (`tools/empil-bot.js`, qui range les caisses comme un joueur, avec les mêmes commandes que la télécommande) à trois niveaux : un **expert**, un joueur **moyen** et un **débutant** maladroit ; il affiche pour chaque quai les victoires, la durée, les lignes, les coiffes perdues et les étoiles (`ENDLESS=1` pour le mode infini, `RUNS`, `ROUNDS`, `PLAYERS` pour choisir). Aux réglages actuels, l’expert gagne tout sans perdre une coiffe, le joueur moyen gagne presque toujours, et le débutant perd en moyenne une coiffe à Saint-Malo et deux au Mont-Saint-Michel (qu’il finit souvent avec une seule étoile).
 
 ## La musique : de vrais enregistrements
 
@@ -217,20 +260,25 @@ js/slice/game.js      le moteur de Tranch’Breizh (zones, touches, combos, vies
 js/galette/levels.js  Galett’Breizh : les trois dispositions (planchers, échelles, piles), le graphe de déplacement, les tours de plus en plus durs
 js/galette/art.js     Galett’Breizh : dessins (planchers, échelles, couches de galette, assiettes, poivre, Micheline cheffe, ennemis)
 js/galette/game.js    le moteur de Galett’Breizh (marche et échelles, chute des couches, ennemis, poivre, bonus, vies)
+js/empil/levels.js    Empil’Breizh : les règles pures (sept caisses, rotations et rebonds, sac, gravité, points) et les trois quais
+js/empil/art.js       Empil’Breizh : dessins (caisses de produits, cadre du puits, panneaux, décor de la carte d’accueil)
+js/empil/game.js      le moteur d’Empil’Breizh (glisse, rotation, chute directe, délai de blocage, lignes, niveaux, vies, mode infini)
 js/ui.js              écrans, HUD, progression, carnet, clavier, télécommande et commandes tactiles
 js/main.js            démarrage
 tools/gallery.html    galerie de développement : tous les dessins sur une page
 tools/simulate-endless.js  joueurs virtuels pour régler la difficulté du mode infini (Node + Playwright)
 tools/simulate-galette.js   robot de test de Galett’Breizh : vérifie les niveaux et mesure la difficulté (Node + Playwright)
 tools/galette-bot.js        le robot lui-même (injecté dans la page par simulate-galette.js)
+tools/simulate-empil.js     robots de test d’Empil’Breizh (expert, moyen, débutant) : mesure la difficulté de chaque quai et du mode infini (Node + Playwright)
+tools/empil-bot.js          le robot lui-même (injecté dans la page par simulate-empil.js)
 tools/make-music.py   prépare music/ : téléchargement, découpe, volume, MP3, crédits (voir « La musique »)
 tools/music-sources.json  les pistes : sources, licences, découpe, listes de lecture
 music/                les pistes MP3 et CREDITS.md (auteurs et licences)
 ```
 
-### Comment les deux jeux se partagent l’écran
+### Comment les jeux se partagent l’écran
 
-Les deux jeux utilisent **le même canevas** (`#stage`), le même décor, le même son et les mêmes menus. Le moteur de Tranch’Breizh (`SliceGame`) en est propriétaire et peut déléguer l’image à un autre moteur : quand `game.ext` est renseigné (c’est ce que fait `ui.js` au lancement d’une manche de Galett’Breizh), `SliceGame` lui passe la main à chaque image (`ext.frame(dt)`) et à chaque changement de taille (`ext.onResize()`), puis reprend la main quand `ext` redevient nul. Un troisième jeu se branche de la même façon : une carte `<button>` dans `#screen-hub` (`index.html`), un dossier `js/<nom-du-jeu>/` avec un moteur qui expose `frame`, `onResize`, `setKey`, `pause`/`resume` et des rappels (`onScore`, `onLives`, `onEnd`…) que `ui.js` branche sur le HUD. Le stockage (`MG.store`), la navigation à la télécommande (`MG.nav` : tout `<button>` ou élément `data-nav` d’un écran est atteignable aux flèches) et les outils de dessin sont partagés.
+Les trois jeux utilisent **le même canevas** (`#stage`), le même décor, le même son et les mêmes menus. Le moteur de Tranch’Breizh (`SliceGame`) en est propriétaire et peut déléguer l’image à un autre moteur : quand `game.ext` est renseigné (c’est ce que fait `ui.js` au lancement d’une manche de Galett’Breizh ou d’Empil’Breizh), `SliceGame` lui passe la main à chaque image (`ext.frame(dt)`) et à chaque changement de taille (`ext.onResize()`), puis reprend la main quand `ext` redevient nul. Un quatrième jeu se brancherait de la même façon : une carte `<button>` dans `#screen-hub` (`index.html`), un dossier `js/<nom-du-jeu>/` avec un moteur qui expose `frame`, `onResize`, `setInsets`, `setKey`, `pause`/`resume` et des rappels (`onScore`, `onLives`, `onEnd`…) que `ui.js` branche sur le HUD (Empil’Breizh, le plus récent, est le modèle à suivre). Le stockage (`MG.store`), la navigation à la télécommande (`MG.nav` : tout `<button>` ou élément `data-nav` d’un écran est atteignable aux flèches) et les outils de dessin sont partagés.
 
 ## Crédits
 

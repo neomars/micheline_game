@@ -161,6 +161,24 @@
     },
     bonus() { [880, 1109, 1319, 1760, 2217].forEach((f, i) => tone({ type: 'triangle', f0: f, dur: 0.18, vol: 0.14, at: i * 0.05 })); tone({ type: 'sine', f0: 2637, dur: 0.35, vol: 0.07, at: 0.22 }); },
 
+    /* ---------- Empil'Breizh (jeu 3) ---------- */
+    tmove() { tone({ type: 'square', f0: 330, f1: 290, dur: 0.03, vol: 0.04 }); },
+    trot() { tone({ type: 'triangle', f0: 520, f1: 760, dur: 0.05, vol: 0.09 }); },
+    tlock() { tone({ type: 'sine', f0: 200, f1: 85, dur: 0.1, vol: 0.22 }); noise({ type: 'lowpass', f0: 1100, f1: 260, q: 0.8, dur: 0.07, vol: 0.1 }); },
+    tdrop() {
+      noise({ type: 'bandpass', f0: 2200, f1: 520, q: 0.9, dur: 0.1, vol: 0.13, attack: 0.01 });
+      tone({ type: 'sine', f0: 175, f1: 45, dur: 0.2, vol: 0.34, at: 0.03 });
+      noise({ type: 'lowpass', f0: 1000, f1: 160, q: 0.7, dur: 0.14, vol: 0.18, at: 0.03 });
+    },
+    // une ou plusieurs lignes : une gamme qui monte, plus longue (et plus brillante) avec le nombre de lignes
+    tclear(n) {
+      const k = Math.max(1, Math.min(4, n || 1)), sc = [0, 4, 7, 12, 16, 19, 24, 28];
+      for (let i = 0; i < 2 + k * 1.5; i++) tone({ type: 'triangle', f0: 523.25 * Math.pow(2, sc[Math.min(i, sc.length - 1)] / 12), dur: 0.2, vol: 0.14, at: i * 0.05 });
+      noise({ type: 'highpass', f0: 4200, f1: 2200, dur: 0.18 + k * 0.05, vol: 0.05 + k * 0.012, at: 0.02 });
+      if (k === 4) { tone({ type: 'square', f0: 1046.5, dur: 0.4, vol: 0.05, at: 0.3 }); tone({ type: 'sine', f0: 2093, dur: 0.5, vol: 0.07, at: 0.3 }); }
+    },
+    tlevel() { [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => { tone({ type: 'square', f0: f, dur: 0.14, vol: 0.05, at: i * 0.09 }); tone({ type: 'triangle', f0: f, dur: 0.3, vol: 0.14, at: i * 0.09 }); }); },
+
     /** lance la liste de lecture d'un écran ('menu', 'bronze', 'silver', 'gold') ; ne la relance pas si elle joue déjà */
     musicStart(id) {
       wantMusic = true;
