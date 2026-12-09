@@ -51,11 +51,23 @@ jobs:
         run: |
           mkdir -p dist
           cp android/app/build/outputs/apk/debug/app-debug.apk dist/micheline-firetv.apk
-          ls -l dist/micheline-firetv.apk
-          unzip -l dist/micheline-firetv.apk | grep -E 'assets/(index.html|js/main.js|js/ui.js|css/style.css|fonts/|music/)|classes.dex|AndroidManifest.xml|META-INF/.*\.(RSA|SF)' || true
+          APK=dist/micheline-firetv.apk
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/aapt2" dump badging dist/micheline-firetv.apk | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|launchable-activity|leanback-launchable-activity|uses-feature)" || true
-          "$BT/apksigner" verify --print-certs dist/micheline-firetv.apk | head -4
+          echo "== contenu : le jeu et le code sont bien dans l'APK"
+          unzip -l "$APK" | grep -E 'assets/(index.html|js/main.js|js/ui.js|css/style.css|fonts/|music/)|classes.dex|AndroidManifest.xml|META-INF/.*\.(RSA|SF)' || true
+          echo "== identité de l'application, versions d'Android, fonctions exigées (hors traductions du nom)"
+          "$BT/aapt2" dump badging "$APK" | grep -vE '^(application-label-|application-icon-)' || true
+          echo "== signature"
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | head -8
+          VER=$("$BT/aapt2" dump badging "$APK" | sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p")
+          {
+            echo "### APK Fire TV de Micheline, version ${VER}"
+            echo
+            echo "- fichier : \`micheline-firetv.apk\`, $(du -h "$APK" | cut -f1)"
+            echo "- empreinte SHA-256 : \`$(sha256sum "$APK" | cut -d' ' -f1)\`"
+            echo "- à télécharger dans **Artifacts**, en bas de cette page : un .zip qui contient l'APK"
+            echo "- installation sur la télé : voir le README, rubrique « L'application Fire TV »"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         with:
