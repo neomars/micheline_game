@@ -99,7 +99,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK=dist/micheline-firetv.apk
+          APK=$(find dist -type f -name micheline-firetv.apk | head -n 1)
           test -s "$APK"
           cat > notes.md <<'EOF'
           Application **Fire TV** de Micheline : les trois jeux (Tranch’Breizh, Galett’Breizh, Empil’Breizh) dans une application Android qui marche hors ligne et se pilote à la télécommande.
@@ -120,4 +120,15 @@ jobs:
           - Empreinte SHA-256 : `@SHA@`
           EOF
           sed -i "s|@REPO@|$GITHUB_REPOSITORY|g; s|@SHA@|$(sha256sum "$APK" | cut -d' ' -f1)|" notes.md
-          gh release create "$GITHUB_REF_NAME" "$APK" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Micheline $GITHUB_REF_NAME" --notes-file notes.md
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # Release déjà créée (depuis le site de GitHub, ou lors d'une relance) : on n'y dépose que l'APK.
+            gh release upload "$GITHUB_REF_NAME" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$APK" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Micheline $GITHUB_REF_NAME" --notes-file notes.md
+          fi
+          {
+            echo "### Release publiée : $GITHUB_REF_NAME"
+            echo
+            echo "- page : https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
+            echo "- téléchargement direct de la dernière version : https://github.com/$GITHUB_REPOSITORY/releases/latest/download/micheline-firetv.apk"
+          } >> "$GITHUB_STEP_SUMMARY"
