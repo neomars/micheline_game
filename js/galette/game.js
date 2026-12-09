@@ -17,7 +17,7 @@
     heroSpeed: 4.5, heroClimb: 3.8,     // cases par seconde
     minTap: 0.09,                       // un appui plus bref que ça avance quand même d'un demi-pas (télécommandes)
     snap: 0.8,                          // distance (cases) à laquelle une échelle « attrape » Micheline quand on appuie haut ou bas
-    exitReach: 0.8,                     // distance (cases) à laquelle un étage est « proche » : sur une échelle, ← ou → font alors sortir (< 1 : un seul étage à portée)
+    exitReach: 0.8,                     // sur une échelle, ← ou → sortent par l'étage le plus proche ; plus loin que ça d'un étage, un ↑ ou ↓ tenu garde la priorité (< 1 : un seul étage à portée)
     ladderK: 0.82,                      // les ennemis grimpent un peu moins vite qu'ils ne marchent
     gravity: 44, dip: 0.13,             // chute des tranches, enfoncement d'un morceau foulé
     peppers: 3, maxPeppers: 9, range: 2.5, pepperPause: 0.28,
@@ -260,16 +260,17 @@
       if (h.mode === 'ladder') {
         const lad = h.lad, yTop = yOf(lad.f), yBot = yOf(lad.f + 1);
         let w = want;
-        /* ← ou → sur l'échelle : si un étage est tout proche (devant ou déjà dépassé), Micheline y glisse et repart aussitôt de ce côté.
+        /* ← ou → sur l'échelle : Micheline glisse jusqu'à l'étage le plus proche (devant ou déjà dépassé) et repart aussitôt de ce côté.
            Pas besoin d'être pile à l'étage, ni de lâcher la flèche au bon instant : la sortie est « engagée » et va à son terme
-           (même si l'appui était bref) tant qu'on n'appuie pas sur haut ou bas. Encore trop loin d'un étage (milieu de l'échelle) :
-           la flèche de côté est sans effet et, si haut ou bas est tenu, Micheline continue de grimper jusqu'à être à portée. */
+           (même si l'appui était bref) tant qu'on n'appuie pas sur haut ou bas. Une seule exception : encore loin de tout étage
+           (au-delà de CFG.exitReach) avec haut ou bas tenu, Micheline continue de grimper jusqu'à être à portée plutôt que de faire demi-tour. */
         if (w === LEFT || w === RIGHT) {
           if (h.exit) h.exit.dir = w;
           else {
             const dT = h.y - yTop, dB = yBot - h.y;
-            if (Math.min(dT, dB) <= CFG.exitReach + 1e-6) h.exit = { to: dT <= dB ? UP : DOWN, dir: w };
-            else w = this._want(true);
+            const v = Math.min(dT, dB) <= CFG.exitReach + 1e-6 ? -1 : this._want(true);
+            if (v === UP || v === DOWN) w = v;
+            else h.exit = { to: Math.abs(dT - dB) < 1e-6 ? (h.aim === DOWN ? DOWN : UP) : dT < dB ? UP : DOWN, dir: w };      // pile au milieu : dans le sens où elle allait
           }
         }
         if (w === UP || w === DOWN) {
