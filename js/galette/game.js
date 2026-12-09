@@ -17,6 +17,7 @@
     heroSpeed: 4.5, heroClimb: 3.8,     // cases par seconde
     minTap: 0.09,                       // un appui plus bref que ça avance quand même d'un demi-pas (télécommandes)
     snap: 0.8,                          // distance (cases) à laquelle une échelle « attrape » Micheline quand on appuie haut ou bas
+    exitReach: 0.8,                     // distance (cases) à laquelle un étage est « proche » : sur une échelle, ← ou → font alors sortir (< 1 : un seul étage à portée)
     ladderK: 0.82,                      // les ennemis grimpent un peu moins vite qu'ils ne marchent
     gravity: 44, dip: 0.13,             // chute des tranches, enfoncement d'un morceau foulé
     peppers: 3, maxPeppers: 9, range: 2.5, pepperPause: 0.28,
@@ -104,6 +105,7 @@
       this.hero = {
         x: lv.start.c, y: yOf(lv.start.f), f: lv.start.f, mode: 'floor', lad: null,
         face: 1, aim: RIGHT, anim: 0, moving: false, throwT: 0, throwK: 0, inv: first ? 0 : CFG.invulnerable, blinkT: rand(2, 4), blink: 0,
+        exit: null,                     // sortie d'échelle en cours : { to: UP | DOWN (l'étage visé), dir: LEFT | RIGHT (le côté où elle repart) }
       };
       this.releaseKeys();
       this.enemies = [];
@@ -165,11 +167,11 @@
       } else this.down[dir] = false;           // un appui bref reste « tenu » CFG.minTap secondes (voir _want) : certaines télécommandes envoient touche enfoncée et relâchée d'un coup
     }
     releaseKeys() { this.down = [false, false, false, false]; this.order.length = 0; }
-    /** la direction voulue : la dernière touche enfoncée qui l'est encore (ou l'a été à l'instant) */
-    _want() {
+    /** la direction voulue : la dernière touche enfoncée qui l'est encore (ou l'a été à l'instant) ; vertOnly : sans compter ← et → */
+    _want(vertOnly) {
       for (let i = this.order.length - 1; i >= 0; i--) {
         const d = this.order[i];
-        if (this.down[d] || this.t - this.downAt[d] < CFG.minTap) return d;
+        if (this.down[d] || this.t - this.downAt[d] < CFG.minTap) { if (vertOnly && (d === LEFT || d === RIGHT)) continue; return d; }
         this.order.splice(i, 1);
       }
       return -1;
@@ -257,14 +259,45 @@
       }
       if (h.mode === 'ladder') {
         const lad = h.lad, yTop = yOf(lad.f), yBot = yOf(lad.f + 1);
-        if (want === UP || want === DOWN) {
-          h.y += (want === UP ? -1 : 1) * CFG.heroClimb * dt;
-          h.aim = want; h.moving = true;
+        let w = want;
+        /* ← ou → sur l'échelle : si un étage est tout proche (devant ou déjà dépassé), Micheline y glisse et repart aussitôt de ce côté.
+           Pas besoin d'être pile à l'étage, ni de lâcher la flèche au bon instant : la sortie est « engagée » et va à son terme
+           (même si l'appui était bref) tant qu'on n'appuie pas sur haut ou bas. Encore trop loin d'un étage (milieu de l'échelle) :
+           la flèche de côté est sans effet et, si haut ou bas est tenu, Micheline continue de grimper jusqu'à être à portée. */
+        if (w === LEFT || w === RIGHT) {
+          if (h.exit) h.exit.dir = w;
+          else {
+            const dT = h.y - yTop, dB = yBot - h.y;
+            if (Math.min(dT, dB) <= CFG.exitReach + 1e-6) h.exit = { to: dT <= dB ? UP : DOWN, dir: w };
+            else w = this._want(true);
+          }
+        }
+        if (w === UP || w === DOWN) {
+          h.exit = null;                                   // haut ou bas reprend la main : on continue de grimper
+          h.y += (w === UP ? -1 : 1) * CFG.heroClimb * dt;
+          h.aim = w; h.moving = true;
           if (h.y <= yTop) { h.y = yTop; h.mode = 'floor'; h.f = lad.f; h.x = lad.c; h.aim = h.face > 0 ? RIGHT : LEFT; }
           else if (h.y >= yBot) { h.y = yBot; h.mode = 'floor'; h.f = lad.f + 1; h.x = lad.c; h.aim = h.face > 0 ? RIGHT : LEFT; }
+        } else if (h.exit) {
+          const ex = h.exit, goUp = ex.to === UP, yEnd = goUp ? yTop : yBot, step = CFG.heroClimb * dt;
+          h.aim = ex.to; h.moving = true;
+          if (Math.abs(yEnd - h.y) > step) h.y += Math.sign(yEnd - h.y) * step;
+          else {                                           // arrivée : sur l'étage, tournée du côté demandé
+            h.y = yEnd; h.mode = 'floor'; h.f = goUp ? lad.f : lad.f + 1; h.x = lad.c; h.exit = null;
+            h.face = ex.dir === RIGHT ? 1 : -1; h.aim = ex.dir;
+            this._tap(ex.dir);                             // un appui bref a été « consommé » par la glissade : la sortie compte quand même un demi-pas
+          }
         }
       }
       if (h.moving) h.anim += dt * (h.mode === 'ladder' ? 2.6 : 3.3);
+    }
+
+    /** comme si la flèche dir venait d'être appuyée à l'instant puis relâchée : elle compte encore CFG.minTap secondes (voir _want) */
+    _tap(dir) {
+      this.downAt[dir] = this.t;
+      const i = this.order.indexOf(dir);
+      if (i >= 0) this.order.splice(i, 1);
+      this.order.push(dir);
     }
 
     /** avance sur un plancher de dx cases (sans sortir du tronçon) et foule les tranches rencontrées */
@@ -504,7 +537,7 @@
       if (this.peppers <= 0) { sfx('empty'); this._emit('onPepper', 0, true); return false; }
       this.peppers--;
       this._emit('onPepper', this.peppers, false);
-      h.throwT = CFG.pepperPause; h.throwK = 0;
+      h.throwT = CFG.pepperPause; h.throwK = 0; h.exit = null;
       // la zone devant Micheline
       let x0, x1, y0, y1;
       const R = CFG.range;
