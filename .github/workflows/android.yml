@@ -102,7 +102,7 @@ jobs:
           APK=$(find dist -type f -name micheline-firetv.apk | head -n 1)
           test -s "$APK"
           cat > notes.md <<'EOF'
-          Application **Fire TV** de Micheline : les trois jeux (Tranch’Breizh, Galett’Breizh, Empil’Breizh) dans une application Android qui marche hors ligne et se pilote à la télécommande.
+          Application **Fire TV** de Micheline : les quatre jeux (Tranch’Breizh, Galett’Breizh, Empil’Breizh, Fusion’Breizh) dans une application Android qui marche hors ligne et se pilote à la télécommande.
 
           ### Installer
 

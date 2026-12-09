@@ -1,12 +1,13 @@
 # Micheline — les jeux bretons
 
-Un jeu vidéo **trois-en-un**, tout en **affiche bretonne** (encre bleu marine, papier crème, rouge et jaune, rayures gwenn-ha-du, hermines, triskell, fanions), 100 % Bretagne. Il est pensé pour être joué **à la télécommande** (Fire TV), et reste jouable au clavier, à la souris et au doigt.
+Un jeu vidéo **quatre-en-un**, tout en **affiche bretonne** (encre bleu marine, papier crème, rouge et jaune, rayures gwenn-ha-du, hermines, triskell, fanions), 100 % Bretagne. Il est pensé pour être joué **à la télécommande** (Fire TV), et reste jouable au clavier, à la souris et au doigt.
 
 | | Jeu | État |
 |---|---|---|
 | 1 | **Tranch’Breizh** — un jeu de coupe façon *Fruit Ninja*, où les fruits sont remplacés par des produits bretons | jouable |
 | 2 | **Galett’Breizh** — un jeu de plateformes façon *BurgerTime* (1982), où les burgers sont des galettes | jouable |
 | 3 | **Empil’Breizh** — un jeu d’empilage façon *Tetris*, où l’on range des caisses de produits bretons sur les quais | jouable |
+| 4 | **Fusion’Breizh** — un jeu de fusion façon *2048*, où l’on fait glisser des tuiles de produits bretons jusqu’au célèbre **4096** | jouable |
 
 ## Tranch’Breizh
 
@@ -151,6 +152,42 @@ Le bouton doré **∞ Mode infini** (en haut de l’écran des quais) lance une 
 Les flèches se **tiennent** : après un court délai (0,17 s) la caisse glisse d’une case tous les 0,05 s, comme sur une console. Sur un écran tactile sans clavier, la **croix de direction** (on peut glisser le doigt d’une flèche à l’autre) et le bouton **Lâcher** s’affichent à l’écran, et le puits se réduit pour leur laisser la place. Le lien « Comment jouer ? » de l’écran des quais rappelle ces commandes (l’aide s’ouvre aussi toute seule la première fois).
 
 **Régler Empil’Breizh** : les règles pures (pièces, rebonds de rotation, sac, gravité, points, quais et tours) sont dans `js/empil/levels.js` — la table `CFG` (répétition des flèches, descente rapide, délai de blocage, vies, lignes par niveau, caisses annoncées) et la fonction `gravity()` — et le moteur (phases, délais, effets) dans `js/empil/game.js`. `node tools/simulate-empil.js` fait jouer un robot (`tools/empil-bot.js`, qui range les caisses comme un joueur, avec les mêmes commandes que la télécommande) à trois niveaux : un **expert**, un joueur **moyen** et un **débutant** maladroit ; il affiche pour chaque quai les victoires, la durée, les lignes, les coiffes perdues et les étoiles (`ENDLESS=1` pour le mode infini, `RUNS`, `ROUNDS`, `PLAYERS` pour choisir). Aux réglages actuels, l’expert gagne tout sans perdre une coiffe, le joueur moyen gagne presque toujours, et le débutant perd en moyenne une coiffe à Saint-Malo et deux au Mont-Saint-Michel (qu’il finit souvent avec une seule étoile).
+
+## Fusion’Breizh
+
+Un jeu de fusion façon **2048**, et son célèbre **4096**, avec des produits bretons. Un plateau porte des **tuiles** ; une flèche les fait **toutes glisser** d’un coup dans son sens, et **deux tuiles identiques qui se touchent fusionnent** en une seule, plus précieuse : pomme + pomme = fraise, fraise + fraise = chou-fleur… jusqu’au **Mont-Saint-Michel**. Après chaque coup, une nouvelle tuile apparaît (une pomme, ou une fraise une fois sur dix).
+
+- **La chaîne des douze tuiles** : 2 *pomme à cidre*, 4 *fraise de Plougastel*, 8 *chou-fleur*, 16 *oignon rosé*, 32 *sardine*, 64 *moule de bouchot*, 128 *huître*, 256 *tourteau*, puis les **trois coiffes** : 512 *bronze*, 1024 *argent*, 2048 *or*, et **4096 le Mont-Saint-Michel**. La chaîne est rappelée à côté du plateau (la plus grosse tuile atteinte y est cerclée d’or, la tuile à fabriquer porte une étoile). Au-delà, en mode infini, le Mont brille : 8192, 16K…
+- **Le glissement** : une tuile ne fusionne qu’**une fois par coup** (4 4 4 4 devient 8 8, pas 16) ; quand il y en a trois qui se touchent, ce sont les deux les plus proches du bord qui fusionnent. Un coup qui ne bouge rien **ne compte pas** (le plateau « cogne » dans le sens de la flèche) et ne fait apparaître aucune tuile.
+- **Les points** : chaque fusion rapporte la valeur de la nouvelle tuile (4 + 4 donne 8 points). La barre de l’interface montre la plus grosse tuile atteinte sur celle à fabriquer.
+- **Trois coiffes = trois annulations** : **OK** reprend le dernier coup et **coûte une coiffe**. Quand **le plateau est bloqué** (plus aucune case libre ni fusion possible), une coiffe s’envole d’office et le dernier coup est repris ; **sans coiffe, c’est perdu**. Jusqu’à **3 étoiles** par manche, c’est le nombre de coiffes qu’il reste à la victoire (3 : aucune annulation ; 1 au moins quand on gagne).
+- **Gagner** : fabriquer la tuile du lieu.
+
+### Les lieux et les tours
+
+| Coiffe | Lieu | Plateau | Tuile à fabriquer | Ambiance |
+|---|---|---|---|---|
+| **Bronze** | **Cancale** | 5 × 5 | 512, la coiffe de bronze | le marché aux huîtres : un bon début |
+| **Argent** | **Saint-Malo** | 5 × 5 | 1024, la coiffe d’argent | sur les remparts : garder sa plus grosse tuile dans un coin |
+| **Or** | **Mont-Saint-Michel** | 5 × 5 | **4096**, le Mont-Saint-Michel | le célèbre 4096, pour les experts (près de deux mille coups) |
+
+Fabriquer la tuile d’un lieu remporte sa coiffe et débloque le lieu suivant (le premier est ouvert d’emblée). Après le Mont-Saint-Michel, **Niveau suivant** refait le tour de Bretagne **sur un plateau de 4 × 4**, bien plus serré : 512, 1024, puis 2048 (le 4096 sur 4 × 4 serait hors de portée de presque tout le monde). Scores, étoiles et lieux débloqués sont sauvegardés dans le navigateur, comme pour les autres jeux ; le lien « Tout débloquer » de l’écran des lieux ouvre les trois d’un coup.
+
+### Le mode infini
+
+Le bouton doré **∞ Mode infini** (en haut de l’écran des lieux) lance une partie sur **4 × 4, sans tuile à fabriquer** : on va le plus loin possible, jusqu’à ce que le plateau soit bloqué sans coiffe pour le sauver. **À 256, le lieu change** (Saint-Malo : décor, coiffe affichée, musique), puis **à 1024** (le Mont-Saint-Michel), et **une coiffe revient** à chaque changement de lieu (jusqu’à trois). Le **record** (le score) est gardé dans le navigateur : « Nouveau record ! » s’affiche en pleine partie quand on le dépasse, et quitter par le menu pause compte aussi.
+
+### Commandes
+
+| Action | Télécommande Fire TV | Clavier | Tactile |
+|---|---|---|---|
+| Faire glisser les tuiles (un appui = un coup ; flèche tenue : un coup toutes les 0,15 s au plus) | ← ↑ → ↓ du pavé directionnel | flèches (ou `W` `D` `S` `A` — `Z` `D` `S` `Q` en AZERTY) | **balayer le plateau** (au doigt ou à la souris) |
+| Annuler le dernier coup (coûte une coiffe) | Sélection (rond du milieu) | `Entrée` ou `Espace` | bouton rouge **Annuler** |
+| Pause | Retour, Menu ou Lecture/Pause | `Échap`, `Retour arrière` ou `P` | bouton ⏸ |
+
+Un geste du doigt compte comme un coup dès qu’il a parcouru un peu moins d’un tiers de case (20 pixels au moins), et un seul coup par geste ; un simple appui ne joue rien. Sur un écran tactile sans clavier, seul le bouton **Annuler** s’affiche (en bas à droite en portrait, à droite en paysage) : le plateau reste grand. La mise en page choisit seule la plus riche qui tienne : à gauche le score, les coups et les annulations restantes, au milieu le plateau, à droite la chaîne des tuiles ; sur un écran étroit ou en portrait, la chaîne passe sous le plateau. Le lien « Comment jouer ? » de l’écran des lieux rappelle ces commandes (l’aide s’ouvre aussi toute seule la première fois).
+
+**Régler Fusion’Breizh** : les règles pures (glissement, fusion, apparition, annulation, lieux et tours) sont dans `js/fusion/levels.js` — la table `CFG` (coiffes, part des tuiles de 4, profondeur d’annulation, durées des animations), les tables `places` et `LAP2` (plateaux et tuiles à fabriquer) et `zoneOf()` (les lieux du mode infini) — et le moteur (mise en page, animations, balayage, effets) dans `js/fusion/game.js`. `node tools/check-fusion.js` vérifie les règles sans navigateur (plus de 15 000 contrôles : glissements dans les quatre sens, fusions, annulation, tours, victoire et blocage) et `node tools/simulate-fusion.js` fait jouer trois joueurs virtuels : un **expert** (il réfléchit deux coups d’avance et garde sa plus grosse tuile dans un coin), un joueur **moyen** (un coup d’avance, et une erreur sur huit) et un **débutant** qui tourne en rond entre deux ou trois flèches (un coup sur deux au hasard) ; il affiche pour chaque manche les victoires, le nombre de coups, la durée estimée, les étoiles et les coiffes perdues (`ENDLESS=1` pour le mode infini, `RUNS`, `ROUNDS`, `PLAYERS`, `LV=5:9,4:10` pour essayer une manche sur mesure : taille puis exposant du but). Aux réglages actuels (24 parties par joueur, une partie humaine à environ deux coups par seconde) : l’**expert** gagne Cancale et Saint-Malo à tous les coups sans perdre une coiffe (en deux minutes, puis quatre) et fabrique le **4096** à tous les coups en un quart d’heure environ ; sur 4 × 4 il gagne presque toujours le 512 et le 1024 et deux fois sur trois le 2048. Le joueur **moyen** gagne Cancale et Saint-Malo sans se faire peur, mais n’arrive au 4096 qu’une fois sur cinq. Le **débutant** gagne Cancale presque toujours, Saint-Malo une fois sur deux (il y perd souvent ses trois coiffes), et n’approche pas le 4096 ; sur 4 × 4, plateau bien plus serré, seul l’expert s’en sort.
 
 ## La musique : de vrais enregistrements
 
@@ -320,6 +357,9 @@ js/galette/game.js    le moteur de Galett’Breizh (marche et échelles, chute d
 js/empil/levels.js    Empil’Breizh : les règles pures (sept caisses, rotations et rebonds, sac, gravité, points) et les trois quais
 js/empil/art.js       Empil’Breizh : dessins (caisses de produits, cadre du puits, panneaux, décor de la carte d’accueil)
 js/empil/game.js      le moteur d’Empil’Breizh (glisse, rotation, chute directe, délai de blocage, lignes, niveaux, vies, mode infini)
+js/fusion/levels.js   Fusion’Breizh : les règles pures (glissement, fusion, apparition, annulation) et les trois lieux, puis les tours sur 4 × 4
+js/fusion/art.js      Fusion’Breizh : dessins (les douze tuiles, plateau en marinière, panneaux, vignette de la carte d’accueil)
+js/fusion/game.js     le moteur de Fusion’Breizh (mise en page, glissement animé, balayage, annulation, effets, mode infini)
 js/ui.js              écrans, HUD, progression, carnet, clavier, télécommande et commandes tactiles
 js/main.js            démarrage
 tools/gallery.html    galerie de développement : tous les dessins sur une page
@@ -328,6 +368,8 @@ tools/simulate-galette.js   robot de test de Galett’Breizh : vérifie les nive
 tools/galette-bot.js        le robot lui-même (injecté dans la page par simulate-galette.js)
 tools/simulate-empil.js     robots de test d’Empil’Breizh (expert, moyen, débutant) : mesure la difficulté de chaque quai et du mode infini (Node + Playwright)
 tools/empil-bot.js          le robot lui-même (injecté dans la page par simulate-empil.js)
+tools/check-fusion.js       contrôle des règles de Fusion’Breizh : glissements, fusions, annulation, tours (Node, sans navigateur)
+tools/simulate-fusion.js    joueurs virtuels de Fusion’Breizh (expert, moyen, débutant) : mesure la difficulté de chaque lieu et du mode infini (Node)
 tools/make-android-icons.js  refait l’icône et la bannière de l’application Fire TV à partir de l’accueil (Node + Playwright)
 tools/make-music.py   prépare music/ : téléchargement, découpe, volume, MP3, crédits (voir « La musique »)
 tools/music-sources.json  les pistes : sources, licences, découpe, listes de lecture
@@ -338,7 +380,7 @@ android/              l’application Fire TV : une activité qui affiche le jeu
 
 ### Comment les jeux se partagent l’écran
 
-Les trois jeux utilisent **le même canevas** (`#stage`), le même décor, le même son et les mêmes menus. Le moteur de Tranch’Breizh (`SliceGame`) en est propriétaire et peut déléguer l’image à un autre moteur : quand `game.ext` est renseigné (c’est ce que fait `ui.js` au lancement d’une manche de Galett’Breizh ou d’Empil’Breizh), `SliceGame` lui passe la main à chaque image (`ext.frame(dt)`) et à chaque changement de taille (`ext.onResize()`), puis reprend la main quand `ext` redevient nul. Un quatrième jeu se brancherait de la même façon : une carte `<button>` dans `#screen-hub` (`index.html`), un dossier `js/<nom-du-jeu>/` avec un moteur qui expose `frame`, `onResize`, `setInsets`, `setKey`, `pause`/`resume` et des rappels (`onScore`, `onLives`, `onEnd`…) que `ui.js` branche sur le HUD (Empil’Breizh, le plus récent, est le modèle à suivre). Le stockage (`MG.store`), la navigation à la télécommande (`MG.nav` : tout `<button>` ou élément `data-nav` d’un écran est atteignable aux flèches) et les outils de dessin sont partagés.
+Les quatre jeux utilisent **le même canevas** (`#stage`), le même décor, le même son et les mêmes menus. Le moteur de Tranch’Breizh (`SliceGame`) en est propriétaire et peut déléguer l’image à un autre moteur : quand `game.ext` est renseigné (c’est ce que fait `ui.js` au lancement d’une manche de Galett’Breizh, d’Empil’Breizh ou de Fusion’Breizh), `SliceGame` lui passe la main à chaque image (`ext.frame(dt)`) et à chaque changement de taille (`ext.onResize()`), puis reprend la main quand `ext` redevient nul. Un cinquième jeu se brancherait de la même façon : une carte `<button>` dans `#screen-hub` (`index.html`), un dossier `js/<nom-du-jeu>/` avec un moteur qui expose `frame`, `onResize`, `setInsets`, `setKey`, `pepper` (la touche d’action), `pause`/`resume` et des rappels (`onScore`, `onLives`, `onEnd`…) que `ui.js` branche sur le HUD (Fusion’Breizh, le plus récent, est le modèle à suivre ; comme les gestes du doigt sur le canevas ne vont qu’à Tranch’Breizh, il écoute lui-même les siens, voir `bindPointer` dans `js/fusion/game.js`). Le stockage (`MG.store`), la navigation à la télécommande (`MG.nav` : tout `<button>` ou élément `data-nav` d’un écran est atteignable aux flèches) et les outils de dessin sont partagés.
 
 ## Crédits
 
