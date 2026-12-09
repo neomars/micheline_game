@@ -74,7 +74,7 @@ Le jeu est une page web statique : aucun serveur, aucune compilation. Il s’ada
 
 - Pour **prévisualiser le mode télé sur un ordinateur**, ajouter `?tv` à l’adresse : `index.html?tv` (ou `http://localhost:8000/?tv`). Les flèches du clavier jouent alors le rôle du pavé directionnel de la télécommande.
 - Les touches Retour (`Échap`, `Retour arrière`, `BrowserBack`, code Android 4), Sélection (`Entrée`, code 23) et Lecture/Pause sont reconnues.
-- Non testé sur un vrai téléviseur : le plus simple est de l’ouvrir dans le navigateur Silk, ou de l’emballer dans une application WebView.
+- Pour en faire une **vraie application** de la télé (avec sa bannière, Retour qui quitte au bon moment), voir « L’application Fire TV (APK) » plus bas ; sans cela, le navigateur Silk ouvre la page telle quelle.
 
 ## Galett’Breizh
 
@@ -223,6 +223,63 @@ Pour ajouter un air dont on détient les droits (ou qui est tombé dans le domai
 - les transcriptions de [The Session](https://thesession.org) : *Tri Martolod* (Paddy de Brún), *Gavotte des Montagnes* (Damien Rogeau) et *Brian Boru’s March* (JeffK627), transposées sur l'échelle du chalumeau, avec des ornements ajoutés par le code.
 
 
+## L’application Fire TV (APK)
+
+`android/` contient une application Android minuscule (une seule activité, quelques dizaines de lignes de Java) qui affiche le jeu en plein écran dans une **WebView**. Tout est dans l’APK — pages, polices, musiques — : elle ne se connecte à rien et marche hors ligne. Elle s’installe comme n’importe quelle application, apparaît dans la liste de la télé avec la bannière du jeu, et se pilote comme dans le navigateur :
+
+- flèches et **OK** : la page les reçoit directement ;
+- **Retour** est transmis au jeu (`MG.ui.tvBack()` dans `js/ui.js`) : il ferme une fenêtre, met la partie en pause ou remonte d’un écran, et ne quitte l’application que **depuis l’accueil** ; **Menu** et **Lecture/Pause** mettent la partie en pause (ou la reprennent) ;
+- quand l’application passe en arrière-plan (touche Accueil, veille), le jeu se met en pause tout seul et la musique se coupe ; la télé ne se met pas en veille pendant une partie.
+
+### Récupérer l’APK : GitHub le compile
+
+Le workflow [`.github/workflows/android.yml`](.github/workflows/android.yml) compile l’APK sur les serveurs de GitHub à chaque envoi de code (environ deux minutes, rien à installer) :
+
+1. onglet **Actions** du dépôt → la dernière exécution **APK Fire TV** (avec une coche verte) ;
+2. tout en bas de la page, rubrique **Artifacts** → **micheline-firetv-apk** : on télécharge un `.zip` qui contient `micheline-firetv.apk` (à décompresser). Il reste disponible 90 jours ; la page de l’exécution donne aussi sa taille et son empreinte SHA-256.
+
+Il faut être connecté à GitHub pour télécharger un artefact, même sur un dépôt public. Pour un **lien de téléchargement direct**, le workflow publie aussi l’APK dans une **Release** GitHub dès qu’on pose une étiquette de version : GitHub compile, contrôle, puis publie tout seul.
+
+```bash
+git tag -a v1.1.0 -m "Micheline 1.1.0"
+git push origin v1.1.0
+```
+
+La Release apparaît dans la rubrique *Releases* de la page d’accueil du dépôt, et l’APK de la dernière version est toujours à l’adresse `https://github.com/neomars/micheline_game/releases/latest/download/micheline-firetv.apk` (celle à saisir dans *Downloader*). Le numéro de version de l’application est celui de l’étiquette.
+
+### L’installer sur la télé
+
+Il faut d’abord autoriser les applications hors de l’Appstore : *Paramètres → Ma Fire TV → À propos*, puis appuyer sept fois sur OK sur le nom de l’appareil (le menu « Options pour les développeurs » apparaît) ; dans *Options pour les développeurs*, activer **Débogage ADB** et **Applications de sources inconnues**. Ensuite, au choix :
+
+- **Depuis un ordinateur, avec ADB** (le plus fiable) : relever l’adresse IP de la télé (*Paramètres → Ma Fire TV → À propos → Réseau*), puis
+
+  ```bash
+  adb connect 192.168.1.50:5555        # l’adresse de la télé ; accepter l’empreinte qui s’affiche sur l’écran
+  adb install -r micheline-firetv.apk
+  ```
+
+- **Avec Downloader** (application gratuite de l’Appstore) : saisir l’adresse de téléchargement de l’APK (voir plus haut), télécharger, puis *Installer*.
+- **Avec une clé USB** et un gestionnaire de fichiers installé sur la télé : copier l’APK sur la clé, l’ouvrir depuis le gestionnaire, *Installer*.
+
+L’application s’appelle **Micheline** (*Applications → Micheline*). Chaque APK est signé par la même clé : une nouvelle version s’installe **par-dessus** la précédente (`adb install -r`), les records et les niveaux débloqués sont conservés. Pour la retirer : *Paramètres → Applications → Gérer les applications installées → Micheline*. En cas de souci, `adb logcat -s Micheline` affiche ce que dit le jeu.
+
+### À savoir
+
+- **Fire OS, pas Vega OS.** Les APK tournent sur Fire OS (l’application s’installe dès Android 5.1 ; le jeu demande une vue web récente, ce qui est le cas des Fire TV et des téléviseurs récents). Les appareils Amazon les plus récents sous **Vega OS** (par exemple le Fire TV Stick 4K Select) ne les exécutent pas ; *Paramètres → Ma Fire TV → À propos* indique le système.
+- **Pas encore essayé sur un vrai téléviseur.** GitHub vérifie que l’APK se compile et qu’il est signé, et le jeu est testé dans un navigateur dans les mêmes conditions (écran de 960 × 540, adresse https locale, musique lancée toute seule), mais pas la coque Android elle-même.
+- **Clé de signature d’essai.** `android/debug.keystore` est publique (mot de passe `android`), comme la clé « debug » d’Android Studio : elle suffit pour installer chez soi. **Pour publier sur l’Appstore d’Amazon**, il faudra une vraie clé privée, gardée hors du dépôt (par exemple dans les « secrets » GitHub), et une compilation `release`.
+
+### Compiler soi-même
+
+Il faut un JDK 17 et le SDK Android (variable `ANDROID_HOME`) :
+
+```bash
+./android/sync-assets.sh               # copie le jeu dans l’application
+cd android && ./gradlew assembleDebug  # l’APK sort dans app/build/outputs/apk/debug/
+```
+
+`node tools/make-android-icons.js` refait l’icône et la bannière à partir de l’accueil du jeu (Playwright).
+
 ## Lancer le jeu
 
 Aucune installation, aucune dépendance, aucune étape de compilation : ouvrir **`index.html`** dans un navigateur récent suffit.
@@ -271,9 +328,12 @@ tools/simulate-galette.js   robot de test de Galett’Breizh : vérifie les nive
 tools/galette-bot.js        le robot lui-même (injecté dans la page par simulate-galette.js)
 tools/simulate-empil.js     robots de test d’Empil’Breizh (expert, moyen, débutant) : mesure la difficulté de chaque quai et du mode infini (Node + Playwright)
 tools/empil-bot.js          le robot lui-même (injecté dans la page par simulate-empil.js)
+tools/make-android-icons.js  refait l’icône et la bannière de l’application Fire TV à partir de l’accueil (Node + Playwright)
 tools/make-music.py   prépare music/ : téléchargement, découpe, volume, MP3, crédits (voir « La musique »)
 tools/music-sources.json  les pistes : sources, licences, découpe, listes de lecture
 music/                les pistes MP3 et CREDITS.md (auteurs et licences)
+android/              l’application Fire TV : une activité qui affiche le jeu dans une WebView ; sync-assets.sh y copie le jeu avant la compilation
+.github/workflows/android.yml  compile l’APK sur GitHub à chaque envoi de code et le publie en artefact
 ```
 
 ### Comment les jeux se partagent l’écran

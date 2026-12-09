@@ -1,0 +1,134 @@
+# Compile l'application Fire TV de Micheline (un fichier APK) à chaque envoi de code, sur les serveurs de GitHub.
+# Où la récupérer : onglet « Actions » du dépôt → la dernière exécution « APK Fire TV » → « Artifacts » → micheline-firetv-apk.
+# Quand on pose une étiquette de version (git tag -a v1.1.0 -m "Micheline 1.1.0" && git push origin v1.1.0), l'APK est aussi
+# publié dans une Release GitHub, avec une adresse de téléchargement directe.
+# Le mode d'emploi complet (installation sur la télé) est dans le README, rubrique « L'application Fire TV ».
+name: APK Fire TV
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths-ignore:
+      - '**/*.md'
+      - 'tools/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# une compilation plus récente de la même branche remplace celle qui tourne encore
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Compiler l'APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: SDK Android
+        uses: android-actions/setup-android@v4
+
+      - name: Cache Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Copier le jeu dans l'application
+        run: ./android/sync-assets.sh
+
+      - name: Compiler
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Contrôler l'APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/micheline-firetv.apk
+          APK=dist/micheline-firetv.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "== contenu : le jeu et le code sont bien dans l'APK"
+          unzip -l "$APK" | grep -E 'assets/(index.html|js/main.js|js/ui.js|css/style.css|fonts/|music/)|classes.dex|AndroidManifest.xml|META-INF/.*\.(RSA|SF)' || true
+          echo "== identité de l'application, versions d'Android, fonctions exigées (hors traductions du nom)"
+          "$BT/aapt2" dump badging "$APK" | grep -vE '^(application-label-|application-icon-)' || true
+          echo "== signature"
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | head -8
+          VER=$("$BT/aapt2" dump badging "$APK" | sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p")
+          {
+            echo "### APK Fire TV de Micheline, version ${VER}"
+            echo
+            echo "- fichier : \`micheline-firetv.apk\`, $(du -h "$APK" | cut -f1)"
+            echo "- empreinte SHA-256 : \`$(sha256sum "$APK" | cut -d' ' -f1)\`"
+            echo "- à télécharger dans **Artifacts**, en bas de cette page : un .zip qui contient l'APK"
+            echo "- installation sur la télé : voir le README, rubrique « L'application Fire TV »"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: micheline-firetv-apk
+          path: dist/micheline-firetv.apk
+          if-no-files-found: error
+          retention-days: 90
+
+  # Seulement pour une étiquette de version : la Release reçoit l'APK qui vient d'être compilé (et contrôlé) ci-dessus.
+  release:
+    name: Publier la Release
+    if: github.ref_type == 'tag'
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # créer la Release et y déposer l'APK
+      actions: read     # relire l'artefact du travail précédent
+    steps:
+      - name: Récupérer l'APK compilé
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name micheline-firetv-apk --dir dist
+
+      - name: Créer la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(find dist -type f -name micheline-firetv.apk | head -n 1)
+          test -s "$APK"
+          cat > notes.md <<'EOF'
+          Application **Fire TV** de Micheline : les trois jeux (Tranch’Breizh, Galett’Breizh, Empil’Breizh) dans une application Android qui marche hors ligne et se pilote à la télécommande.
+
+          ### Installer
+
+          1. Télécharger **micheline-firetv.apk** plus bas.
+          2. Sur la télé : *Paramètres → Ma Fire TV → À propos* (sept fois OK sur le nom de l’appareil pour afficher les options pour les développeurs), puis, dans *Options pour les développeurs*, activer *Débogage ADB* et *Applications de sources inconnues*.
+          3. Depuis un ordinateur : `adb connect <adresse IP de la télé>:5555` puis `adb install -r micheline-firetv.apk`. Ou, directement sur la télé, avec l’application *Downloader*, à cette adresse : `https://github.com/@REPO@/releases/latest/download/micheline-firetv.apk`
+
+          Le détail est dans le [README](https://github.com/@REPO@#readme), rubrique « L’application Fire TV ».
+
+          ### À savoir
+
+          - Il faut une Fire TV sous **Fire OS** (Android) ; les appareils sous Vega OS n’exécutent pas les APK.
+          - Cette application n’a pas encore été essayée sur un vrai téléviseur.
+          - Elle est signée avec une clé de test publique : une nouvelle version s’installe par-dessus la précédente, sans perdre les records ni les niveaux débloqués.
+          - Empreinte SHA-256 : `@SHA@`
+          EOF
+          sed -i "s|@REPO@|$GITHUB_REPOSITORY|g; s|@SHA@|$(sha256sum "$APK" | cut -d' ' -f1)|" notes.md
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # Release déjà créée (depuis le site de GitHub, ou lors d'une relance) : on n'y dépose que l'APK.
+            gh release upload "$GITHUB_REF_NAME" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$APK" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Micheline $GITHUB_REF_NAME" --notes-file notes.md
+          fi
+          {
+            echo "### Release publiée : $GITHUB_REF_NAME"
+            echo
+            echo "- page : https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
+            echo "- téléchargement direct de la dernière version : https://github.com/$GITHUB_REPOSITORY/releases/latest/download/micheline-firetv.apk"
+          } >> "$GITHUB_STEP_SUMMARY"
