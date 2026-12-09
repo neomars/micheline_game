@@ -238,7 +238,14 @@ Le workflow [`.github/workflows/android.yml`](.github/workflows/android.yml) com
 1. onglet **Actions** du dépôt → la dernière exécution **APK Fire TV** (avec une coche verte) ;
 2. tout en bas de la page, rubrique **Artifacts** → **micheline-firetv-apk** : on télécharge un `.zip` qui contient `micheline-firetv.apk` (à décompresser). Il reste disponible 90 jours ; la page de l’exécution donne aussi sa taille et son empreinte SHA-256.
 
-Il faut être connecté à GitHub pour télécharger un artefact, même sur un dépôt public. Pour un **lien de téléchargement direct** (pratique avec l’application *Downloader* de la télé), on peut publier l’APK dans une « Release » GitHub, par exemple avec `gh release create v1.0.0 micheline-firetv.apk`.
+Il faut être connecté à GitHub pour télécharger un artefact, même sur un dépôt public. Pour un **lien de téléchargement direct**, le workflow publie aussi l’APK dans une **Release** GitHub dès qu’on pose une étiquette de version : GitHub compile, contrôle, puis publie tout seul.
+
+```bash
+git tag -a v1.1.0 -m "Micheline 1.1.0"
+git push origin v1.1.0
+```
+
+La Release apparaît dans la rubrique *Releases* de la page d’accueil du dépôt, et l’APK de la dernière version est toujours à l’adresse `https://github.com/neomars/micheline_game/releases/latest/download/micheline-firetv.apk` (celle à saisir dans *Downloader*). Le numéro de version de l’application est celui de l’étiquette.
 
 ### L’installer sur la télé
 

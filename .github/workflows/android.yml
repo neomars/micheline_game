@@ -1,11 +1,14 @@
 # Compile l'application Fire TV de Micheline (un fichier APK) à chaque envoi de code, sur les serveurs de GitHub.
 # Où la récupérer : onglet « Actions » du dépôt → la dernière exécution « APK Fire TV » → « Artifacts » → micheline-firetv-apk.
-# Le mode d'emploi complet (installation sur la télé) est dans le README, rubrique « Fire TV ».
+# Quand on pose une étiquette de version (git tag -a v1.1.0 -m "Micheline 1.1.0" && git push origin v1.1.0), l'APK est aussi
+# publié dans une Release GitHub, avec une adresse de téléchargement directe.
+# Le mode d'emploi complet (installation sur la télé) est dans le README, rubrique « L'application Fire TV ».
 name: APK Fire TV
 
 on:
   push:
     branches: ['**']
+    tags: ['v*']
     paths-ignore:
       - '**/*.md'
       - 'tools/**'
@@ -75,3 +78,46 @@ jobs:
           path: dist/micheline-firetv.apk
           if-no-files-found: error
           retention-days: 90
+
+  # Seulement pour une étiquette de version : la Release reçoit l'APK qui vient d'être compilé (et contrôlé) ci-dessus.
+  release:
+    name: Publier la Release
+    if: github.ref_type == 'tag'
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # créer la Release et y déposer l'APK
+      actions: read     # relire l'artefact du travail précédent
+    steps:
+      - name: Récupérer l'APK compilé
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name micheline-firetv-apk --dir dist
+
+      - name: Créer la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=dist/micheline-firetv.apk
+          test -s "$APK"
+          cat > notes.md <<'EOF'
+          Application **Fire TV** de Micheline : les trois jeux (Tranch’Breizh, Galett’Breizh, Empil’Breizh) dans une application Android qui marche hors ligne et se pilote à la télécommande.
+
+          ### Installer
+
+          1. Télécharger **micheline-firetv.apk** plus bas.
+          2. Sur la télé : *Paramètres → Ma Fire TV → À propos* (sept fois OK sur le nom de l’appareil pour afficher les options pour les développeurs), puis, dans *Options pour les développeurs*, activer *Débogage ADB* et *Applications de sources inconnues*.
+          3. Depuis un ordinateur : `adb connect <adresse IP de la télé>:5555` puis `adb install -r micheline-firetv.apk`. Ou, directement sur la télé, avec l’application *Downloader*, à cette adresse : `https://github.com/@REPO@/releases/latest/download/micheline-firetv.apk`
+
+          Le détail est dans le [README](https://github.com/@REPO@#readme), rubrique « L’application Fire TV ».
+
+          ### À savoir
+
+          - Il faut une Fire TV sous **Fire OS** (Android) ; les appareils sous Vega OS n’exécutent pas les APK.
+          - Cette application n’a pas encore été essayée sur un vrai téléviseur.
+          - Elle est signée avec une clé de test publique : une nouvelle version s’installe par-dessus la précédente, sans perdre les records ni les niveaux débloqués.
+          - Empreinte SHA-256 : `@SHA@`
+          EOF
+          sed -i "s|@REPO@|$GITHUB_REPOSITORY|g; s|@SHA@|$(sha256sum "$APK" | cut -d' ' -f1)|" notes.md
+          gh release create "$GITHUB_REF_NAME" "$APK" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Micheline $GITHUB_REF_NAME" --notes-file notes.md

@@ -5,6 +5,10 @@ plugins {
 // Sur GitHub, chaque compilation a son numéro : la version suivante s'installe donc par-dessus la précédente (en local : 1).
 val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
+// Compilation lancée par une étiquette de version (v1.2.0) : l'application porte le numéro de l'étiquette (1.2.0).
+val tagVersion: String? =
+    if (System.getenv("GITHUB_REF_TYPE") == "tag") System.getenv("GITHUB_REF_NAME")?.removePrefix("v") else null
+
 android {
     namespace = "bzh.micheline.jeux"
     compileSdk = 35
@@ -14,7 +18,7 @@ android {
         minSdk = 22          // Fire OS 5 (Android 5.1) et plus récent
         targetSdk = 34
         versionCode = runNumber
-        versionName = "1.0.$runNumber"
+        versionName = tagVersion ?: "1.0.$runNumber"
     }
 
     // Clé de signature d'essai, publique par construction (comme la clé « debug » d'Android Studio) : toutes les compilations
