@@ -193,6 +193,13 @@
     return false;     // à l'accueil, Retour est laissé à la télécommande (quitter l'appli)
   }
 
+  /** Retour de la télécommande, envoyé par l'application Android (la vue web ne transmet pas cette touche à la page) :
+      vrai si le jeu s'en est servi ; faux à l'accueil, et l'application se ferme alors */
+  function tvBack() {
+    if (rescueEnd()) return true;
+    return back();
+  }
+
   /* ======================================================================
      Accueil
      ====================================================================== */
@@ -1217,5 +1224,5 @@
     go('hub');
   }
 
-  MG.ui = { init, go, startLevel, startGalette, startEmpil, pause, resume, progress: () => progress, openModal, closeModal };
+  MG.ui = { init, go, startLevel, startGalette, startEmpil, pause, resume, tvBack, progress: () => progress, openModal, closeModal };
 })();

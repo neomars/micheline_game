@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- le bleu marine du jeu : fond de la fenêtre et de la vue web avant que la première image soit dessinée -->
+    <color name="navy">#14295A</color>
+</resources>

@@ -1,0 +1,65 @@
+# Compile l'application Fire TV de Micheline (un fichier APK) à chaque envoi de code, sur les serveurs de GitHub.
+# Où la récupérer : onglet « Actions » du dépôt → la dernière exécution « APK Fire TV » → « Artifacts » → micheline-firetv-apk.
+# Le mode d'emploi complet (installation sur la télé) est dans le README, rubrique « Fire TV ».
+name: APK Fire TV
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore:
+      - '**/*.md'
+      - 'tools/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# une compilation plus récente de la même branche remplace celle qui tourne encore
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Compiler l'APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: SDK Android
+        uses: android-actions/setup-android@v4
+
+      - name: Cache Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Copier le jeu dans l'application
+        run: ./android/sync-assets.sh
+
+      - name: Compiler
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Contrôler l'APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/micheline-firetv.apk
+          ls -l dist/micheline-firetv.apk
+          unzip -l dist/micheline-firetv.apk | grep -E 'assets/(index.html|js/main.js|js/ui.js|css/style.css|fonts/|music/)|classes.dex|AndroidManifest.xml|META-INF/.*\.(RSA|SF)' || true
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging dist/micheline-firetv.apk | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|launchable-activity|leanback-launchable-activity|uses-feature)" || true
+          "$BT/apksigner" verify --print-certs dist/micheline-firetv.apk | head -4
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: micheline-firetv-apk
+          path: dist/micheline-firetv.apk
+          if-no-files-found: error
+          retention-days: 90

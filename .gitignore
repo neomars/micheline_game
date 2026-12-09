@@ -1,3 +1,12 @@
 tools/.cache/
 *.part
 *.part.mp3
+
+# application Android : le jeu copié dans l'appli et les produits de la compilation (jamais versionnés)
+android/app/src/main/assets/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+dist/
