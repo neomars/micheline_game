@@ -179,6 +179,27 @@
     },
     tlevel() { [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => { tone({ type: 'square', f0: f, dur: 0.14, vol: 0.05, at: i * 0.09 }); tone({ type: 'triangle', f0: f, dur: 0.3, vol: 0.14, at: i * 0.09 }); }); },
 
+    /* ---------- Fusion'Breizh (jeu 4) ---------- */
+    // les tuiles glissent : un petit souffle
+    fslide() { noise({ type: 'bandpass', f0: 1500, f1: 650, q: 0.8, dur: 0.1, vol: 0.06, attack: 0.02 }); tone({ type: 'sine', f0: 250, f1: 170, dur: 0.07, vol: 0.06 }); },
+    // une fusion : une note ronde, d'autant plus aiguë que la nouvelle tuile est grosse (e = son exposant : 2 pour un 4, 3 pour un 8…)
+    fmerge(e) {
+      const sc = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26], f = 392 * Math.pow(2, sc[Math.max(0, Math.min(11, (e || 2) - 1))] / 12);
+      tone({ type: 'triangle', f0: f, dur: 0.24, vol: 0.16 });
+      tone({ type: 'sine', f0: f * 2, dur: 0.18, vol: 0.06, at: 0.02 });
+      if ((e || 0) >= 7) noise({ type: 'highpass', f0: 4500, f1: 2600, dur: 0.16, vol: 0.04, at: 0.02 });
+    },
+    // une tuile plus grosse que jamais : un petit arpège qui monte (plus long pour les coiffes et le Mont)
+    fbest(e) {
+      const sc = (e || 0) >= 9 ? [0, 4, 7, 12, 16, 19] : [0, 4, 7, 12];
+      sc.forEach((s, i) => tone({ type: 'triangle', f0: 523.25 * Math.pow(2, s / 12), dur: 0.26, vol: 0.13, at: i * 0.06 }));
+      if ((e || 0) >= 9) tone({ type: 'sine', f0: 2093, dur: 0.5, vol: 0.06, at: 0.3 });
+    },
+    // une coiffe s'envole : le coup est annulé (deux notes qui descendent)
+    fundo() { tone({ type: 'triangle', f0: 740, f1: 330, dur: 0.22, vol: 0.16 }); tone({ type: 'sine', f0: 523, f1: 392, dur: 0.18, vol: 0.1, at: 0.06 }); },
+    // une flèche qui ne bouge rien
+    fnope() { tone({ type: 'square', f0: 190, f1: 140, dur: 0.07, vol: 0.07 }); },
+
     /** lance la liste de lecture d'un écran ('menu', 'bronze', 'silver', 'gold') ; ne la relance pas si elle joue déjà */
     musicStart(id) {
       wantMusic = true;

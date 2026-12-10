@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#14295a">
 <title>Micheline, jeux bretons</title>
+<meta name="claude:search" content="Micheline, jeux bretons : quatre jeux vidéo cartoon sur la Bretagne, à jouer au clavier, à la télécommande ou au doigt. On tranche des produits du terroir (façon Fruit Ninja), on marche sur des galettes pour les faire tomber (façon BurgerTime), on empile des caisses (façon Tetris) et on fait fusionner des tuiles jusqu’au célèbre 4096 (façon 2048). Décor d’affiche bretonne avec hermine, coiffes bigoudènes, Cancale, Saint-Malo et Mont-Saint-Michel, et de la cornemuse en musique.">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
   <canvas id="stage" aria-label="Zone de jeu"></canvas>
 
-  <!-- ============ ACCUEIL : trois jeux en un ============ -->
+  <!-- ============ ACCUEIL : quatre jeux en un ============ -->
   <section class="screen active" id="screen-hub" aria-label="Accueil">
     <button class="icon-btn sound-btn sound-toggle" id="btn-sound" type="button" aria-label="Couper ou remettre le son">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
@@ -21,7 +22,7 @@
       <header class="logo">
         <p class="logo-kicker"><canvas class="orn mark" data-orn="ermine" aria-hidden="true"></canvas>Les jeux de<canvas class="orn mark" data-orn="ermine" aria-hidden="true"></canvas></p>
         <h1 class="logo-title">Micheline</h1>
-        <p class="logo-tag"><i class="gwenn" aria-hidden="true"></i><span>3 jeux en 1 · 100 % Bretagne</span><i class="gwenn" aria-hidden="true"></i></p>
+        <p class="logo-tag"><i class="gwenn" aria-hidden="true"></i><span>4 jeux en 1 · 100 % Bretagne</span><i class="gwenn" aria-hidden="true"></i></p>
       </header>
       <div class="game-cards">
         <button class="game-card g1" id="btn-game1" type="button" data-nav-default>
@@ -43,6 +44,13 @@
           <span class="badge">Jeu 3</span>
           <span class="card-name">Empil’Breizh</span>
           <span class="card-desc">Range les caisses du port et remplis des lignes entières. Trois quais à conquérir, et un mode infini.</span>
+          <span class="btn card-go">Jouer</span>
+        </button>
+        <button class="game-card g4" id="btn-game4" type="button">
+          <canvas class="card-art" id="art-game4" aria-hidden="true"></canvas>
+          <span class="badge">Jeu 4</span>
+          <span class="card-name">Fusion’Breizh</span>
+          <span class="card-desc">Glisse les tuiles et fusionne les produits, des pommes au Mont-Saint-Michel. Atteins le célèbre 4096 !</span>
           <span class="btn card-go">Jouer</span>
         </button>
       </div>
@@ -218,6 +226,28 @@
     </div>
   </section>
 
+  <!-- ============ COMMENT JOUER ? (Fusion'Breizh) ============ -->
+  <section class="screen modal" id="screen-howto4" aria-label="Comment jouer à Fusion’Breizh">
+    <div class="panel howto has-foot">
+      <header class="panel-head"><h2 class="panel-title">Fusion’Breizh</h2></header>
+      <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
+      <div class="panel-body">
+        <ul class="howto-list">
+          <li><canvas data-icon4="move" aria-hidden="true"></canvas><p><b>← ↑ → ↓</b> font glisser toutes les tuiles d’un coup. Au doigt ou à la souris, balaie le plateau.</p></li>
+          <li><canvas data-icon4="merge" aria-hidden="true"></canvas><p><b>Deux tuiles identiques</b> qui se touchent fusionnent en une plus précieuse : pomme + pomme = fraise !</p></li>
+          <li><canvas data-icon4="chain" aria-hidden="true"></canvas><p>De la pomme au <b>Mont-Saint-Michel</b> : 2, 4, 8… jusqu’au célèbre <b>4096</b>. La chaîne est rappelée à côté du plateau.</p></li>
+          <li><canvas data-icon4="undo" aria-hidden="true"></canvas><p><b>OK</b> annule ton dernier coup et coûte une coiffe. Si le plateau est bloqué, une coiffe te sauve d’office. Tu en as trois.</p></li>
+          <li><canvas data-icon4="hats" aria-hidden="true"></canvas><p>Fabrique la tuile du lieu pour gagner la coiffe : <b>bronze (512), argent (1024), puis or</b> : le Mont-Saint-Michel (4096).</p></li>
+          <li><canvas data-icon4="corner" aria-hidden="true"></canvas><p><b>Astuce :</b> garde ta plus grosse tuile dans un coin et range les autres en escalier.</p></li>
+          <li class="wide"><canvas data-icon4="endless" aria-hidden="true"></canvas><p><b>Mode infini</b> (bouton en haut) : pas de tuile à fabriquer, va le plus loin possible ! Le lieu change à 256 puis à 1024, et une coiffe te revient.</p></li>
+        </ul>
+      </div>
+      <footer class="panel-foot">
+        <button class="btn" id="btn-howto4-ok" type="button" data-nav-default>C’est parti !</button>
+      </footer>
+    </div>
+  </section>
+
   <!-- ============ CARNET DES PRODUITS ============ -->
   <section class="screen modal" id="screen-carnet" aria-label="Carnet des produits">
     <div class="panel carnet">
@@ -277,6 +307,9 @@
 <script src="js/empil/levels.js"></script>
 <script src="js/empil/art.js"></script>
 <script src="js/empil/game.js"></script>
+<script src="js/fusion/levels.js"></script>
+<script src="js/fusion/art.js"></script>
+<script src="js/fusion/game.js"></script>
 <script src="js/core/tracks.js"></script>
 <script src="js/core/recorded.js"></script>
 <script src="js/core/tunes.js"></script>
