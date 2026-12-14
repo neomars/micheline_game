@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#14295a">
 <title>Micheline, jeux bretons</title>
-<meta name="claude:search" content="Micheline, jeux bretons : quatre jeux vidéo cartoon sur la Bretagne, à jouer au clavier, à la télécommande ou au doigt. On tranche des produits du terroir (façon Fruit Ninja), on marche sur des galettes pour les faire tomber (façon BurgerTime), on empile des caisses (façon Tetris) et on fait fusionner des tuiles jusqu’au célèbre 4096 (façon 2048). Décor d’affiche bretonne avec hermine, coiffes bigoudènes, Cancale, Saint-Malo et Mont-Saint-Michel, et de la cornemuse en musique.">
+<meta name="claude:search" content="Micheline, jeux bretons : cinq jeux vidéo cartoon sur la Bretagne, à jouer au clavier, à la télécommande ou au doigt. On tranche des produits du terroir (façon Fruit Ninja), on marche sur des galettes pour les faire tomber (façon BurgerTime), on empile des caisses (façon Tetris), on fait fusionner des tuiles jusqu’au célèbre 4096 (façon 2048) et on lance des pierres de curling sur la glace : il faut viser, donner la bonne intensité et brosser devant la pierre, pendant que la lanceuse respire. Décor d’affiche bretonne avec hermine, coiffes bigoudènes, Cancale, Saint-Malo et Mont-Saint-Michel, et de la cornemuse en musique.">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
   <canvas id="stage" aria-label="Zone de jeu"></canvas>
 
-  <!-- ============ ACCUEIL : quatre jeux en un ============ -->
+  <!-- ============ ACCUEIL : cinq jeux en un ============ -->
   <section class="screen active" id="screen-hub" aria-label="Accueil">
     <button class="icon-btn sound-btn sound-toggle" id="btn-sound" type="button" aria-label="Couper ou remettre le son">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
@@ -22,7 +22,7 @@
       <header class="logo">
         <p class="logo-kicker"><canvas class="orn mark" data-orn="ermine" aria-hidden="true"></canvas>Les jeux de<canvas class="orn mark" data-orn="ermine" aria-hidden="true"></canvas></p>
         <h1 class="logo-title">Micheline</h1>
-        <p class="logo-tag"><i class="gwenn" aria-hidden="true"></i><span>4 jeux en 1 · 100 % Bretagne</span><i class="gwenn" aria-hidden="true"></i></p>
+        <p class="logo-tag"><i class="gwenn" aria-hidden="true"></i><span>5 jeux en 1 · 100 % Bretagne</span><i class="gwenn" aria-hidden="true"></i></p>
       </header>
       <div class="game-cards">
         <button class="game-card g1" id="btn-game1" type="button" data-nav-default>
@@ -51,6 +51,13 @@
           <span class="badge">Jeu 4</span>
           <span class="card-name">Fusion’Breizh</span>
           <span class="card-desc">Glisse les tuiles et fusionne les produits, des pommes au Mont-Saint-Michel. Atteins le célèbre 4096 !</span>
+          <span class="btn card-go">Jouer</span>
+        </button>
+        <button class="game-card g5" id="btn-game5" type="button">
+          <canvas class="card-art" id="art-game5" aria-hidden="true"></canvas>
+          <span class="badge">Jeu 5</span>
+          <span class="card-name">Curl’Breizh</span>
+          <span class="card-desc">Vise, dose la force et brosse devant la pierre pour la guider. Attention : Micheline respire !</span>
           <span class="btn card-go">Jouer</span>
         </button>
       </div>
@@ -248,6 +255,27 @@
     </div>
   </section>
 
+  <!-- ============ COMMENT JOUER ? (Curl'Breizh) ============ -->
+  <section class="screen modal" id="screen-howto5" aria-label="Comment jouer à Curl’Breizh">
+    <div class="panel howto has-foot">
+      <header class="panel-head"><h2 class="panel-title">Curl’Breizh</h2></header>
+      <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
+      <div class="panel-body">
+        <ul class="howto-list">
+          <li><canvas data-icon5="aim" aria-hidden="true"></canvas><p><b>← →</b> orientent le tir, puis <b>OK</b> fixe la visée. Mais Micheline <b>respire</b> : la ligne de visée dérive avec son souffle !</p></li>
+          <li><canvas data-icon5="breath" aria-hidden="true"></canvas><p><b>Garde ton calme.</b> Appuie sur OK quand l’aiguille est dans le vert : ballon plein ou ballon vide, la visée est la plus stable.</p></li>
+          <li><canvas data-icon5="power" aria-hidden="true"></canvas><p>Une jauge monte et descend : <b>OK</b> l’arrête et lance la pierre. Trop courte, elle n’atteint pas la ligne ; trop longue, elle sort. <b>↓</b> revient à la visée.</p></li>
+          <li><canvas data-icon5="brush" aria-hidden="true"></canvas><p><b>Brosse devant la pierre !</b> <b>←</b> ou <b>→</b> la tire du côté brossé, <b>↑</b> brosse des deux côtés pour l’allonger. Les brosseurs se fatiguent vite.</p></li>
+          <li><canvas data-icon5="house" aria-hidden="true"></canvas><p><b>La maison :</b> bouton 10, cercle rouge 6, blanc 3, bleu 1. Une pierre qui en chasse une adverse rapporte <b>+2</b>. Les pierres restent sur la glace !</p></li>
+          <li><canvas data-icon5="hats" aria-hidden="true"></canvas><p>Quand toutes les pierres sont lancées, il faut avoir assez de points pour gagner la coiffe : <b>bronze, argent, puis or</b>. Plus de points, plus d’étoiles !</p></li>
+        </ul>
+      </div>
+      <footer class="panel-foot">
+        <button class="btn" id="btn-howto5-ok" type="button" data-nav-default>C’est parti !</button>
+      </footer>
+    </div>
+  </section>
+
   <!-- ============ CARNET DES PRODUITS ============ -->
   <section class="screen modal" id="screen-carnet" aria-label="Carnet des produits">
     <div class="panel carnet">
@@ -310,6 +338,9 @@
 <script src="js/fusion/levels.js"></script>
 <script src="js/fusion/art.js"></script>
 <script src="js/fusion/game.js"></script>
+<script src="js/curling/levels.js"></script>
+<script src="js/curling/art.js"></script>
+<script src="js/curling/game.js"></script>
 <script src="js/core/tracks.js"></script>
 <script src="js/core/recorded.js"></script>
 <script src="js/core/tunes.js"></script>

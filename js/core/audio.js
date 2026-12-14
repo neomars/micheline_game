@@ -5,6 +5,7 @@
   const MG = window.MG;
 
   let ctx = null, master = null, sfxBus = null, musBus = null, noiseBuf = null;
+  let slide = null;                // la glisse d'une pierre de curling (jeu 5) : les nœuds audio qui tournent tant que la pierre avance
   let muted = !!MG.store.get('muted', false);
   let unlocked = false;
 
@@ -199,6 +200,80 @@
     fundo() { tone({ type: 'triangle', f0: 740, f1: 330, dur: 0.22, vol: 0.16 }); tone({ type: 'sine', f0: 523, f1: 392, dur: 0.18, vol: 0.1, at: 0.06 }); },
     // une flèche qui ne bouge rien
     fnope() { tone({ type: 'square', f0: 190, f1: 140, dur: 0.07, vol: 0.07 }); },
+
+    /* ---------- Curl'Breizh (jeu 5) ---------- */
+    // la visée ou l'intensité est fixée : un petit clac de bois
+    clock() { tone({ type: 'square', f0: 880, f1: 620, dur: 0.05, vol: 0.09 }); tone({ type: 'sine', f0: 330, f1: 220, dur: 0.07, vol: 0.14, at: 0.005 }); noise({ type: 'bandpass', f0: 1800, q: 1.2, dur: 0.04, vol: 0.08 }); },
+    // Micheline lâche la pierre (g = l'intensité choisie, 0..1) : le poids qui se pose sur la glace, puis un souffle
+    cthrow(g) {
+      const k = Math.max(0, Math.min(1, g || 0));
+      tone({ type: 'sine', f0: 140, f1: 58, dur: 0.17, vol: 0.28 });
+      noise({ type: 'lowpass', f0: 1000, f1: 200, q: 0.7, dur: 0.11, vol: 0.14 });
+      noise({ type: 'bandpass', f0: 280, f1: 620 + 700 * k, q: 0.9, dur: 0.32, vol: 0.09 + 0.07 * k, attack: 0.04, at: 0.02 });
+    },
+    // deux pierres qui se heurtent (v = la force du choc, 0..5) : un « toc » de granit, et ça sonne un peu
+    cclack(v) {
+      const k = Math.max(0.3, Math.min(1.6, 0.5 + (v || 1) * 0.25)), r = rnd(0.94, 1.06);
+      noise({ type: 'highpass', f0: 3200, f1: 1800, q: 0.7, dur: 0.06, vol: 0.2 * k });
+      tone({ type: 'triangle', f0: 1250 * r, f1: 760 * r, dur: 0.12, vol: 0.14 * k });
+      tone({ type: 'sine', f0: 2350 * r, dur: 0.22, vol: 0.05 * k, at: 0.004 });
+      tone({ type: 'sine', f0: 150, f1: 70, dur: 0.14, vol: 0.2 * k });
+    },
+    // une pierre éliminée (bande, fond de la piste)
+    cout() { tone({ type: 'sine', f0: 320, f1: 105, dur: 0.32, vol: 0.2 }); noise({ type: 'lowpass', f0: 1300, f1: 240, q: 0.7, dur: 0.2, vol: 0.16 }); },
+    // la pierre s'arrête : ring = 0 le bouton, 1 le rouge, 2 le blanc, 3 le bleu, -1 elle ne compte pas
+    cresult(ring) {
+      if (ring === 0) {
+        [0, 4, 7, 12, 16].forEach((s, i) => tone({ type: 'triangle', f0: 523.25 * Math.pow(2, s / 12), dur: 0.24, vol: 0.14, at: i * 0.07 }));
+        tone({ type: 'sine', f0: 2093, dur: 0.5, vol: 0.07, at: 0.32 }); noise({ type: 'highpass', f0: 5000, f1: 3000, dur: 0.3, vol: 0.05, at: 0.1 });
+      } else if (ring === 1) {
+        [0, 4, 7, 12].forEach((s, i) => tone({ type: 'triangle', f0: 523.25 * Math.pow(2, s / 12), dur: 0.22, vol: 0.13, at: i * 0.07 }));
+      } else if (ring === 2) {
+        [0, 5, 9].forEach((s, i) => tone({ type: 'triangle', f0: 523.25 * Math.pow(2, s / 12), dur: 0.2, vol: 0.12, at: i * 0.08 }));
+      } else if (ring === 3) {
+        tone({ type: 'triangle', f0: 587.33, dur: 0.24, vol: 0.12 }); tone({ type: 'triangle', f0: 659.25, dur: 0.22, vol: 0.1, at: 0.09 });
+      } else {
+        tone({ type: 'triangle', f0: 330, f1: 247, dur: 0.3, vol: 0.14 }); tone({ type: 'triangle', f0: 247, f1: 175, dur: 0.38, vol: 0.12, at: 0.14 });
+      }
+    },
+    // la glisse : un grondement continu qui suit la vitesse de la pierre, et le frottement des brosses par-dessus
+    cslideStart() {
+      if (!ensure() || muted || slide) return;
+      const t0 = ctx.currentTime;
+      const mk = (type, f, q) => {
+        const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+        const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q;
+        const g = ctx.createGain(); g.gain.value = 0;
+        src.connect(flt); flt.connect(g); g.connect(sfxBus); src.start(t0, Math.random() * 0.5);
+        return { src, flt, g };
+      };
+      const lfo = ctx.createOscillator(), lfoG = ctx.createGain();
+      lfo.type = 'sine'; lfo.frequency.value = 9; lfoG.gain.value = 0;
+      const scrub = mk('bandpass', 2400, 1.0);
+      lfo.connect(lfoG); lfoG.connect(scrub.g.gain); lfo.start(t0);
+      slide = { rumble: mk('lowpass', 260, 0.7), scrub, lfo, lfoG, timer: 0 };
+    },
+    cslideSet(speed, brush) {
+      if (!slide || !ctx) return;
+      const now = ctx.currentTime, sp = Math.max(0, Math.min(1, (speed || 0) / 4)), b = Math.max(0, Math.min(1, brush || 0)) * (sp > 0.04 ? 1 : 0);
+      slide.rumble.flt.frequency.setTargetAtTime(140 + 340 * sp, now, 0.06);
+      slide.rumble.g.gain.setTargetAtTime(0.02 + 0.17 * sp, now, 0.06);
+      slide.scrub.flt.frequency.setTargetAtTime(1900 + 1300 * sp, now, 0.06);
+      slide.scrub.g.gain.setTargetAtTime(0.1 * b, now, 0.05);
+      slide.lfo.frequency.setTargetAtTime(7 + 5 * sp, now, 0.1);
+      slide.lfoG.gain.setTargetAtTime(0.07 * b, now, 0.05);
+      clearTimeout(slide.timer);
+      slide.timer = setTimeout(A.cslideStop, 400);                  // plus de nouvelles du jeu (onglet caché, partie quittée) : le grondement s'arrête tout seul
+    },
+    cslideStop() {
+      if (!slide) return;
+      const s = slide, now = ctx.currentTime;
+      slide = null;
+      clearTimeout(s.timer);
+      [s.rumble, s.scrub].forEach((n) => { n.g.gain.cancelScheduledValues(now); n.g.gain.setTargetAtTime(0, now, 0.05); try { n.src.stop(now + 0.35); } catch (e) { /* déjà arrêté */ } });
+      s.lfoG.gain.setTargetAtTime(0, now, 0.05);
+      try { s.lfo.stop(now + 0.35); } catch (e) { /* déjà arrêté */ }
+    },
 
     /** lance la liste de lecture d'un écran ('menu', 'bronze', 'silver', 'gold') ; ne la relance pas si elle joue déjà */
     musicStart(id) {

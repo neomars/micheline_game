@@ -1,6 +1,6 @@
 # Micheline — les jeux bretons
 
-Un jeu vidéo **quatre-en-un**, tout en **affiche bretonne** (encre bleu marine, papier crème, rouge et jaune, rayures gwenn-ha-du, hermines, triskell, fanions), 100 % Bretagne. Il est pensé pour être joué **à la télécommande** (Fire TV), et reste jouable au clavier, à la souris et au doigt.
+Un jeu vidéo **cinq-en-un**, tout en **affiche bretonne** (encre bleu marine, papier crème, rouge et jaune, rayures gwenn-ha-du, hermines, triskell, fanions), 100 % Bretagne. Il est pensé pour être joué **à la télécommande** (Fire TV), et reste jouable au clavier, à la souris et au doigt.
 
 | | Jeu | État |
 |---|---|---|
@@ -8,6 +8,7 @@ Un jeu vidéo **quatre-en-un**, tout en **affiche bretonne** (encre bleu marine,
 | 2 | **Galett’Breizh** — un jeu de plateformes façon *BurgerTime* (1982), où les burgers sont des galettes | jouable |
 | 3 | **Empil’Breizh** — un jeu d’empilage façon *Tetris*, où l’on range des caisses de produits bretons sur les quais | jouable |
 | 4 | **Fusion’Breizh** — un jeu de fusion façon *2048*, où l’on fait glisser des tuiles de produits bretons jusqu’au célèbre **4096** | jouable |
+| 5 | **Curl’Breizh** — un jeu de curling : on vise, on dose la force, on brosse devant la pierre pour la guider… pendant que la lanceuse respire | jouable |
 
 ## Tranch’Breizh
 
@@ -189,6 +190,42 @@ Un geste du doigt compte comme un coup dès qu’il a parcouru un peu moins d’
 
 **Régler Fusion’Breizh** : les règles pures (glissement, fusion, apparition, annulation, lieux et tours) sont dans `js/fusion/levels.js` — la table `CFG` (coiffes, part des tuiles de 4, profondeur d’annulation, durées des animations), les tables `places` et `LAP2` (plateaux et tuiles à fabriquer) et `zoneOf()` (les lieux du mode infini) — et le moteur (mise en page, animations, balayage, effets) dans `js/fusion/game.js`. `node tools/check-fusion.js` vérifie les règles sans navigateur (plus de 15 000 contrôles : glissements dans les quatre sens, fusions, annulation, tours, victoire et blocage) et `node tools/simulate-fusion.js` fait jouer trois joueurs virtuels : un **expert** (il réfléchit deux coups d’avance et garde sa plus grosse tuile dans un coin), un joueur **moyen** (un coup d’avance, et une erreur sur huit) et un **débutant** qui tourne en rond entre deux ou trois flèches (un coup sur deux au hasard) ; il affiche pour chaque manche les victoires, le nombre de coups, la durée estimée, les étoiles et les coiffes perdues (`ENDLESS=1` pour le mode infini, `RUNS`, `ROUNDS`, `PLAYERS`, `LV=5:9,4:10` pour essayer une manche sur mesure : taille puis exposant du but). Aux réglages actuels (24 parties par joueur, une partie humaine à environ deux coups par seconde) : l’**expert** gagne Cancale et Saint-Malo à tous les coups sans perdre une coiffe (en deux minutes, puis quatre) et fabrique le **4096** à tous les coups en un quart d’heure environ ; sur 4 × 4 il gagne presque toujours le 512 et le 1024 et deux fois sur trois le 2048. Le joueur **moyen** gagne Cancale et Saint-Malo sans se faire peur, mais n’arrive au 4096 qu’une fois sur cinq. Le **débutant** gagne Cancale presque toujours, Saint-Malo une fois sur deux (il y perd souvent ses trois coiffes), et n’approche pas le 4096 ; sur 4 × 4, plateau bien plus serré, seul l’expert s’en sort.
 
+## Curl’Breizh
+
+Un jeu de **curling** sur la glace de Bretagne. Micheline lance des pierres de granit vers la **maison** (les trois cercles et le bouton, au bout de la piste) : il faut **viser, donner la bonne intensité, puis brosser devant la pierre** pour la guider jusqu’au centre. Seul hic : Micheline **respire**. Sa ligne de visée suit son souffle, et c’est ce qui rend la visée délicate.
+
+- **Un lancer, quatre temps** :
+  1. **Viser** (← →) : un appui décale la visée d’un demi-degré, flèche tenue elle va plus vite (de −14° à +14°). La ligne de visée montre où ira la pierre, courbe de la glace comprise. **Mais Micheline respire** : la ligne penche à droite quand elle inspire, à gauche quand elle expire, et ne s’immobilise jamais tout à fait. Le cadran **SOUFFLE** (un ballon qui gonfle et se dégonfle, et un pendule dont l’aiguille passe au **vert** quand le souffle est calme) donne le bon moment. **OK fixe la visée à l’instant où l’on appuie.**
+  2. **Donner l’intensité** : une **jauge** monte et descend à vitesse constante ; **OK la fige et lance la pierre** (↓ revient à la visée, et un OK donné trop vite après la visée est ignoré). Ses couleurs montrent où s’arrêterait la pierre sans brossage, pour la visée fixée : rouge pour « trop court » ou « trop long », puis du jaune au vert de plus en plus foncé à mesure qu’on approche du bouton ; un repère doré marque le meilleur point.
+  3. **Brosser** : pendant que la pierre glisse, ← brosse à gauche et → à droite (la pierre est tirée **du côté brossé**, de quoi corriger un peu sa trajectoire), ↑ brosse des deux côtés (la glace freine moins, la pierre va plus loin). L’**endurance** des deux brosseurs (la barre « BROSSAGE ») s’épuise, environ trois secondes de brossage à deux, et revient à chaque pierre : brosser tôt, quand la pierre va vite, rallonge le plus.
+  4. **Le verdict** : le cercle atteint (« Bouton ! +10 points », « Cercle rouge ! », « Trop courte ! »…), puis la pierre suivante ; **OK** passe plus vite.
+- **Les points** : une pierre vaut le cercle où se trouve son **centre** : **bouton 10**, **rouge 6**, **blanc 3**, **bleu 1**. Les pierres **restent sur la glace** et se bousculent (même masse, choc presque élastique) : une pierre qui en frappe une autre la pousse, et **chasser une pierre adverse (jaune) hors de la glace rapporte 2 points de plus**. Une pierre qui s’arrête **avant la ligne de hog**, qui **touche la bande** ou qui **dépasse la ligne de fond** est éliminée. Le score est celui de **toutes tes pierres restées dans la maison** à la fin de la manche, primes comprises : une pierre bien placée peut être chassée par la suivante.
+- **Gagner** : atteindre l’**objectif** une fois toutes les pierres lancées (une étoile) ; les **deuxième et troisième étoiles** demandent bien plus de points (tableau ci-dessous). Pas de coiffes à perdre ni de mode infini : on joue toutes les pierres, et les points décident.
+
+### Les patinoires et les tours
+
+| Coiffe | Lieu | Pierres | Objectif | 2 étoiles | 3 étoiles | Ambiance |
+|---|---|---|---|---|---|---|
+| **Bronze** | **Cancale** | 6 | 12 points | 30 | 40 | la patinoire du port : glace dégagée, souffle lent, jauge tranquille |
+| **Argent** | **Saint-Malo** | 6 | 16 points | 34 | 44 | sur les remparts : la glace penche à droite, trois pierres adverses gênent |
+| **Or** | **Mont-Saint-Michel** | 8 | 22 points | 42 | 52 | au pied du Mont : la glace penche à gauche, cinq pierres adverses, souffle agité, jauge rapide |
+
+Gagner une patinoire remporte sa coiffe et débloque la suivante (la première est ouverte d’emblée). Après le Mont-Saint-Michel, **Niveau suivant** refait le tour de Bretagne **en plus dur** : objectifs de 18, 26 puis 34 points, plus de pierres adverses, un souffle plus agité, une jauge plus rapide. Scores, étoiles et patinoires débloquées sont sauvegardés dans le navigateur, comme pour les autres jeux ; le lien « Tout débloquer » de l’écran des patinoires ouvre les trois d’un coup.
+
+### Commandes
+
+| Action | Télécommande Fire TV | Clavier | Tactile |
+|---|---|---|---|
+| Viser (un appui = un demi-degré ; flèche tenue : plus vite) | ← → du pavé directionnel | flèches (ou `W` `D` `S` `A` — `Z` `D` `S` `Q` en AZERTY) | croix de direction (◀ ▶) |
+| Fixer la visée, puis lancer la pierre | Sélection (rond du milieu) | `Entrée` ou `Espace` | bouton rouge **Fixer**, puis **Lancer** |
+| Revenir à la visée (pendant la jauge) | ↓ | ↓ | ▼ de la croix |
+| Brosser : à gauche, à droite, des deux côtés (flèches tenues) | ← → ↑ | flèches | croix de direction ; ou le bouton rouge **Brosse**, tenu, pour les deux côtés |
+| Pause | Retour, Menu ou Lecture/Pause | `Échap`, `Retour arrière` ou `P` | bouton ⏸ |
+
+Une flèche déjà tenue quand la pierre part est **ignorée jusqu’à ce qu’on la relâche** : on ne brosse pas sans l’avoir voulu. La mise en page choisit seule la plus riche qui tienne : sur un grand écran, la piste au centre, le cadran **SOUFFLE** à gauche (avec un conseil et les pierres déjà lancées) et le cadran **INTENSITÉ** à droite (la jauge, et l’endurance des brosseurs) ; sur un écran étroit ou en portrait, les deux passent dans un bandeau sous la piste. La caméra s’approche de la maison quand la pierre arrive. Le lien « Comment jouer ? » de l’écran des patinoires rappelle tout cela (l’aide s’ouvre aussi toute seule la première fois).
+
+**Régler Curl’Breizh** : les règles pures (la piste, les cercles, le souffle, la jauge, la glisse, le brossage, les chocs, les patinoires, les tours et les étoiles) sont dans `js/curling/levels.js` — les tables `G` (la piste), `RINGS` (les cercles), `CFG` (freinage de la glace, brosseurs, portée de la jauge, visée, prime de sortie), `places` et `LAP2` (pour chaque patinoire : pierres, objectif, points des étoiles, amplitude `sway` et durée `breathT` du souffle, durée `gaugeT` de la jauge, courbe de la glace `curl`, pierres adverses `layout`) — le dessin dans `js/curling/art.js` et le moteur (mise en page, caméra, quatre temps d’un lancer, brosseurs, effets) dans `js/curling/game.js`. `node tools/check-curling.js` vérifie les règles sans navigateur (près de 1 800 contrôles : cercles, souffle, jauge, distance d’arrêt, courbe, brossage, chocs, sorties, points, manches, tours, et un joueur parfait qui atteint chaque objectif) et `node tools/simulate-curling.js` fait jouer trois joueurs virtuels qui font tout ce que fait un humain (régler la visée, attendre que le souffle passe par le calme, arrêter la jauge, brosser), chacun avec sa précision : un **expert** (il choisit le meilleur tir parmi une centaine, arrête le souffle et la jauge à 30 ms près, et brosse en regardant où la pierre va s’arrêter), un joueur **moyen** (75 ms, et il pense à brosser six fois sur dix) et un **débutant** (150 ms, un tir sur quatre au hasard sans attendre le calme du souffle, jamais de brossage). Il affiche pour chaque manche les victoires, les étoiles, les points, les pierres dans la maison ou chassées, et la durée (`RUNS`, `ROUNDS`, `PLAYERS`, `SEED`, `LV='{"2":{"target":18}}'` pour essayer d’autres réglages d’une patinoire sans toucher au fichier, `CFG` pour ceux de la glace, `SK` pour changer un joueur). Aux réglages actuels (40 manches par joueur) : l’**expert** gagne tout (98 % à l’Or du deuxième tour) et décroche les trois étoiles à Cancale et à Saint-Malo, mais seulement quatre fois sur dix à l’Or ; le joueur **moyen** gagne Cancale et Saint-Malo presque à tous les coups, l’Or neuf fois sur dix, puis une fois sur trois seulement l’Or du deuxième tour ; le **débutant** gagne Cancale trois fois sur quatre, et Saint-Malo ou l’Or une fois sur six. Ces joueurs sont des **hypothèses** (leurs 30, 75 et 150 ms n’ont pas été mesurés sur une vraie télécommande) : le jeu n’a été réglé qu’avec eux, et n’a pas été essayé sur une vraie télé Fire TV.
+
 ## La musique : de vrais enregistrements
 
 La musique est faite de **vrais enregistrements libres de droits** (dossier `music/`, des MP3), pas de musique synthétisée. Un seul élément `<audio>` les joue, avec un court fondu quand on change d’écran. Chaque écran a sa liste de pistes ; au retour sur un écran, on passe à la piste suivante. Le titre et l’interprète s’affichent un instant en bas de l’écran (« ♪ Hanter dro – An dro · Cornemuse et bombarde · Breizh Partitions »), et le bouton **La musique** de l’écran des niveaux donne les crédits et les licences. Le bouton son coupe tout ; la musique s’arrête quand l’onglet est masqué ; si un fichier manque ou ne se lit pas, le jeu passe à la piste suivante, puis, si toute la liste est en échec, à la cornemuse synthétisée (voir plus bas) : jamais de silence.
@@ -360,6 +397,9 @@ js/empil/game.js      le moteur d’Empil’Breizh (glisse, rotation, chute dire
 js/fusion/levels.js   Fusion’Breizh : les règles pures (glissement, fusion, apparition, annulation) et les trois lieux, puis les tours sur 4 × 4
 js/fusion/art.js      Fusion’Breizh : dessins (les douze tuiles, plateau en marinière, panneaux, vignette de la carte d’accueil)
 js/fusion/game.js     le moteur de Fusion’Breizh (mise en page, glissement animé, balayage, annulation, effets, mode infini)
+js/curling/levels.js  Curl’Breizh : les règles pures (piste, cercles, souffle, jauge, glisse, brossage, chocs, points) et les trois patinoires, puis les tours
+js/curling/art.js     Curl’Breizh : dessins (la piste en perspective, pierres, Micheline de dos, brosseurs, ballon du souffle, jauge, icônes de l’aide, vignette de la carte d’accueil)
+js/curling/game.js    le moteur de Curl’Breizh (mise en page, caméra, les quatre temps d’un lancer, brosseurs, effets)
 js/ui.js              écrans, HUD, progression, carnet, clavier, télécommande et commandes tactiles
 js/main.js            démarrage
 tools/gallery.html    galerie de développement : tous les dessins sur une page
@@ -370,6 +410,8 @@ tools/simulate-empil.js     robots de test d’Empil’Breizh (expert, moyen, d�
 tools/empil-bot.js          le robot lui-même (injecté dans la page par simulate-empil.js)
 tools/check-fusion.js       contrôle des règles de Fusion’Breizh : glissements, fusions, annulation, tours (Node, sans navigateur)
 tools/simulate-fusion.js    joueurs virtuels de Fusion’Breizh (expert, moyen, débutant) : mesure la difficulté de chaque lieu et du mode infini (Node)
+tools/check-curling.js      contrôle des règles de Curl’Breizh : cercles, souffle, jauge, glisse, brossage, chocs, points, tours (Node, sans navigateur)
+tools/simulate-curling.js   joueurs virtuels de Curl’Breizh (expert, moyen, débutant) : mesure la difficulté de chaque patinoire (Node)
 tools/make-android-icons.js  refait l’icône et la bannière de l’application Fire TV à partir de l’accueil (Node + Playwright)
 tools/make-music.py   prépare music/ : téléchargement, découpe, volume, MP3, crédits (voir « La musique »)
 tools/music-sources.json  les pistes : sources, licences, découpe, listes de lecture
@@ -380,7 +422,7 @@ android/              l’application Fire TV : une activité qui affiche le jeu
 
 ### Comment les jeux se partagent l’écran
 
-Les quatre jeux utilisent **le même canevas** (`#stage`), le même décor, le même son et les mêmes menus. Le moteur de Tranch’Breizh (`SliceGame`) en est propriétaire et peut déléguer l’image à un autre moteur : quand `game.ext` est renseigné (c’est ce que fait `ui.js` au lancement d’une manche de Galett’Breizh, d’Empil’Breizh ou de Fusion’Breizh), `SliceGame` lui passe la main à chaque image (`ext.frame(dt)`) et à chaque changement de taille (`ext.onResize()`), puis reprend la main quand `ext` redevient nul. Un cinquième jeu se brancherait de la même façon : une carte `<button>` dans `#screen-hub` (`index.html`), un dossier `js/<nom-du-jeu>/` avec un moteur qui expose `frame`, `onResize`, `setInsets`, `setKey`, `pepper` (la touche d’action), `pause`/`resume` et des rappels (`onScore`, `onLives`, `onEnd`…) que `ui.js` branche sur le HUD (Fusion’Breizh, le plus récent, est le modèle à suivre ; comme les gestes du doigt sur le canevas ne vont qu’à Tranch’Breizh, il écoute lui-même les siens, voir `bindPointer` dans `js/fusion/game.js`). Le stockage (`MG.store`), la navigation à la télécommande (`MG.nav` : tout `<button>` ou élément `data-nav` d’un écran est atteignable aux flèches) et les outils de dessin sont partagés.
+Les cinq jeux utilisent **le même canevas** (`#stage`), le même décor, le même son et les mêmes menus. Le moteur de Tranch’Breizh (`SliceGame`) en est propriétaire et peut déléguer l’image à un autre moteur : quand `game.ext` est renseigné (c’est ce que fait `ui.js` au lancement d’une manche de Galett’Breizh, d’Empil’Breizh, de Fusion’Breizh ou de Curl’Breizh), `SliceGame` lui passe la main à chaque image (`ext.frame(dt)`) et à chaque changement de taille (`ext.onResize()`), puis reprend la main quand `ext` redevient nul. Un sixième jeu se brancherait de la même façon : une carte `<button>` dans `#screen-hub` (`index.html`), un dossier `js/<nom-du-jeu>/` avec un moteur qui expose `frame`, `onResize`, `setInsets`, `setKey`, `pepper` (la touche d’action), `pause`/`resume` et des rappels (`onScore`, `onLives`, `onEnd`…) que `ui.js` branche sur le HUD (Curl’Breizh, le plus récent, est le modèle à suivre pour des commandes tenues : flèches, touche d’action, et au doigt la croix de direction et le bouton rouge de `ui.js` ; comme les gestes du doigt sur le canevas ne vont qu’à Tranch’Breizh, Fusion’Breizh écoute lui-même les siens, voir `bindPointer` dans `js/fusion/game.js`). Le stockage (`MG.store`), la navigation à la télécommande (`MG.nav` : tout `<button>` ou élément `data-nav` d’un écran est atteignable aux flèches) et les outils de dessin sont partagés.
 
 ## Crédits
 
