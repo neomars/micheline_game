@@ -1,4 +1,4 @@
-/* Micheline — interface : accueil à quatre jeux, choix des coiffes, HUD, pause, résultats, carnet.
+/* Micheline — interface : accueil à cinq jeux, choix des coiffes, HUD, pause, résultats, carnet.
    Tous les dessins des menus se calent sur la taille de base de la page (1 rem, voir css/style.css),
    pour rester lisibles de loin sur une télé comme de près sur un téléphone. */
 (function () {
@@ -11,24 +11,27 @@
   const dprOf = () => Math.min(2, window.devicePixelRatio || 1);
 
   /* ---------- progression sauvegardée ---------- */
-  const DEFAULT = { unlocked: ['bronze'], stars: {}, best: {}, discovered: [], howto: false, howto2: false, howto3: false, howto4: false, unlockAll: false, endlessStage: 0 };
+  const DEFAULT = { unlocked: ['bronze'], stars: {}, best: {}, discovered: [], howto: false, howto2: false, howto3: false, howto4: false, howto5: false, unlockAll: false, endlessStage: 0 };
   let progress = Object.assign({}, DEFAULT, MG.store.get('progress', {}));
   const save = () => MG.store.set('progress', progress);
   const G2 = MG.galette;          // jeu 2, Galett'Breizh (js/galette)
   const G3 = MG.empil;            // jeu 3, Empil'Breizh (js/empil)
   const G4 = MG.fusion;           // jeu 4, Fusion'Breizh, le célèbre 4096 (js/fusion)
-  const isUnlocked = (id) => progress.unlockAll || progress.unlocked.indexOf(id) >= 0 || id === G2.places[0].id || id === G3.places[0].id || id === G4.places[0].id;
+  const G5 = MG.curling;          // jeu 5, Curl'Breizh, le curling (js/curling)
+  const isUnlocked = (id) => progress.unlockAll || progress.unlocked.indexOf(id) >= 0 || id === G2.places[0].id || id === G3.places[0].id || id === G4.places[0].id || id === G5.places[0].id;
 
   let game = null;
   let screen = 'hub';
   let current = null;
-  let gameId = 1;               // le jeu ouvert depuis l'accueil : 1 = Tranch'Breizh, 2 = Galett'Breizh, 3 = Empil'Breizh, 4 = Fusion'Breizh
+  let gameId = 1;               // le jeu ouvert depuis l'accueil : 1 = Tranch'Breizh, 2 = Galett'Breizh, 3 = Empil'Breizh, 4 = Fusion'Breizh, 5 = Curl'Breizh
   let g2 = null;                // le moteur du jeu 2 (créé au premier lancement)
   let current2 = null;          // la partie du jeu 2 en cours : { round, place }
   let g3 = null;                // le moteur du jeu 3
   let current3 = null;          // la partie du jeu 3 en cours : { round, place, endless }
   let g4 = null;                // le moteur du jeu 4
   let current4 = null;          // la partie du jeu 4 en cours : { round, place, endless }
+  let g5 = null;                // le moteur du jeu 5
+  let current5 = null;          // la partie du jeu 5 en cours : { round, place }
   let lastPeppers = -1;
   let portraitHinted = false;   // l'astuce « tourne le téléphone » (Galett'Breizh en portrait, au doigt) n'est donnée qu'une fois
   let hintNext = false;
@@ -38,6 +41,7 @@
   let toastT = null;
   let toastQueue = [];
   let lastLives = 3;
+  let lastMax = 3;              // le nombre de vies (ou, au curling, de pierres) du dernier affichage : pour le refaire quand l'écran change de taille
   let uiRaf = 0;
   let endlessBest = 0;          // record du mode infini au début de la partie en cours
   let recordShown = false;      // l'annonce « Nouveau record ! » n'est faite qu'une fois par partie
@@ -81,7 +85,7 @@
     $('#screen-levels').classList.toggle('active', name === 'levels');
     $('#hud').hidden = name !== 'play';
     document.body.dataset.game = String(gameId);
-    ['pause', 'result', 'howto', 'howto2', 'howto3', 'howto4', 'carnet', 'credits'].forEach((m) => $('#screen-' + m).classList.remove('active'));
+    ['pause', 'result', 'howto', 'howto2', 'howto3', 'howto4', 'howto5', 'carnet', 'credits'].forEach((m) => $('#screen-' + m).classList.remove('active'));
     $('#banner').hidden = true;
     $('#toast').hidden = true;
     toastQueue = [];
@@ -174,6 +178,21 @@
     MG.audio.musicStart(place.tier);
   }
 
+  /** lance une manche du jeu 5 (1 = Cancale, 2 = Saint-Malo, 3 = Mont-Saint-Michel, puis on refait le tour, en plus dur) : pas de mode infini */
+  function startCurling(round) {
+    gameId = 5;
+    const place = G5.round(round);
+    current5 = { round: place.round, place };
+    go('play');
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();      // Entrée = fixer / lancer : aucun bouton ne doit rester sélectionné derrière
+    setupHud5(place);
+    if (!g5) g5 = new MG.CurlingGame(game, hooks5);
+    game.ext = g5;
+    g5.setInsets(gameInsets());
+    g5.start(current5.round);
+    MG.audio.musicStart(place.tier);
+  }
+
   /** quitter ou recommencer une partie infinie en cours (menu pause) : le score atteint compte quand même pour le record */
   function commitEndless() {
     if (gameId === 4) {
@@ -215,6 +234,7 @@
     if ($('#screen-howto2').classList.contains('active')) { MG.audio.ui(); closeModal('howto2'); return true; }
     if ($('#screen-howto3').classList.contains('active')) { MG.audio.ui(); closeModal('howto3'); return true; }
     if ($('#screen-howto4').classList.contains('active')) { MG.audio.ui(); closeModal('howto4'); return true; }
+    if ($('#screen-howto5').classList.contains('active')) { MG.audio.ui(); closeModal('howto5'); return true; }
     if ($('#screen-pause').classList.contains('active')) { MG.audio.ui(); resume(); return true; }
     if ($('#screen-result').classList.contains('active')) { MG.audio.ui(); go('levels'); return true; }
     if (screen === 'play') { pause(); return true; }
@@ -306,6 +326,17 @@
       G4.art.drawHubArt(ctx, w, h);
     });
   }
+  /** la vignette de l'accueil du jeu 5 : la maison vue de la piste, deux brosseurs qui accompagnent une pierre */
+  function paintGame5Art(canvas) {
+    const s = fitSize(canvas);
+    if (s.w < 2) return;
+    const w = s.w, h = s.h, theme = 'stmalo';
+    D.paintInto(canvas, w, h, (ctx) => {
+      MG.scenes.make(theme, w, h, dprOf()).draw(ctx, 0.4);
+      ctx.fillStyle = G5.art.THEMES[theme].veil; ctx.fillRect(0, 0, w, h);
+      G5.art.drawHubArt(ctx, w, h);
+    });
+  }
   function paintHub() {
     requestAnimationFrame(() => {
       paintOrn($('#screen-hub'));
@@ -313,6 +344,7 @@
       paintGame2Art($('#art-game2'));
       paintGame3Art($('#art-game3'));
       paintGame4Art($('#art-game4'));
+      paintGame5Art($('#art-game5'));
       const cv = $('#hub-mascot');
       const hh = Math.round(Math.min(rem() * 11.5, window.innerHeight * 0.36));
       cv.style.width = Math.round(hh * 0.78) + 'px';
@@ -342,14 +374,15 @@
     return 9;
   }
 
-  /** les cartes de l'écran « niveaux » : les trois coiffes du jeu 1, ou les trois lieux des jeux 2, 3 et 4 */
-  const levelList = () => (gameId === 4 ? G4.places : gameId === 3 ? G3.places : gameId === 2 ? G2.places : MG.levels);
+  /** les cartes de l'écran « niveaux » : les trois coiffes du jeu 1, ou les trois lieux des jeux 2, 3, 4 et 5 */
+  const levelList = () => (gameId === 5 ? G5.places : gameId === 4 ? G4.places : gameId === 3 ? G3.places : gameId === 2 ? G2.places : MG.levels);
   /** ce qui change d'un jeu à l'autre sur l'écran des niveaux : le titre, le but affiché sur chaque carte, et le lancement d'une partie */
   const LEVEL_UI = {
     1: { title: 'Choisis ta coiffe', goal: (lv) => lv.target, unit: 'objectif', play: (lv) => startLevel(lv) },
     2: { title: 'Choisis ta crêperie', goal: (lv) => lv.galettes, unit: 'galettes', play: (lv) => startGalette(lv.round) },
     3: { title: 'Choisis ton quai', goal: (lv) => lv.goal, unit: 'lignes', play: (lv) => startEmpil(lv.round) },
     4: { title: 'Choisis ton défi', goal: (lv) => G4.labelOf(lv.goalE), unit: 'tuile', play: (lv) => startFusion(lv.round) },
+    5: { title: 'Choisis ta patinoire', goal: (lv) => lv.target, unit: 'points', play: (lv) => startCurling(lv.round) },
   };
   function renderLevels() {
     const grid = $('#level-grid'), info = LEVEL_UI[gameId] || LEVEL_UI[1];
@@ -488,6 +521,8 @@
     }
   }
   function buildLives(lives, max, lost) {
+    lastMax = max;
+    if (gameId === 5) { buildStones(lives, max, lost); return; }
     const box = $('#hud-lives');
     box.innerHTML = '';
     const size = Math.round((gameId === 2 && narrowHud() ? 1.3 : 1.8) * rem());      // Galett'Breizh a le poivre en plus : sur un petit écran, les coiffes de vie rétrécissent
@@ -499,6 +534,21 @@
       box.appendChild(c);
     }
     box.setAttribute('aria-label', lives + ' vie' + (lives > 1 ? 's' : '') + ' restante' + (lives > 1 ? 's' : ''));
+  }
+  /** Curl'Breizh : les pierres qu'il reste à lancer, à la place des coiffes de vie (celles déjà lancées sont pâles) ; sur un petit écran, une seule pierre et « ×4 » */
+  function buildStones(left, total, lost) {
+    const box = $('#hud-lives'), narrow = narrowHud();
+    box.innerHTML = '';
+    const h = Math.round((narrow ? 1.5 : 1.6) * rem() * (!narrow && total > 6 ? 0.86 : 1)), w = Math.round(h * 1.25);
+    for (let i = 0; i < (narrow ? 1 : total); i++) {
+      const c = document.createElement('canvas');
+      const spent = narrow ? left <= 0 : i >= left;
+      D.paintInto(c, w, h, (ctx) => G5.art.drawStoneIcon(ctx, w, h, spent));
+      if (lost && (narrow ? i === 0 : i === left)) c.className = 'lost';
+      box.appendChild(c);
+    }
+    if (narrow) { const b = document.createElement('b'); b.textContent = '\u00d7' + left; box.appendChild(b); }
+    box.setAttribute('aria-label', left + ' pierre' + (left > 1 ? 's' : '') + ' à lancer');
   }
   /* ---------- HUD de Galett'Breizh : points, morceaux posés sur les assiettes, vies, coups de poivre ---------- */
   function setupHud2(place) {
@@ -529,15 +579,16 @@
   const narrowHud = () => window.matchMedia('(max-width: 760px), (max-aspect-ratio: 1/1)').matches;
   /** le moulin à poivre : dans le HUD et sur le bouton tactile (jeu 2) ; dans le jeu 3, le même bouton « lâche » la caisse : une flèche vers le bas posée sur une planche */
   function paintPepperIcons() {
-    const R = rem(), drop = gameId === 3, undo = gameId === 4;
+    const R = rem(), drop = gameId === 3, undo = gameId === 4, curl = gameId === 5;
     const btn = $('#btn-pepper');
-    $('span', btn).textContent = undo ? 'Annuler' : drop ? 'Lâcher' : 'Poivre';
-    btn.setAttribute('aria-label', undo ? 'Annuler le dernier coup' : drop ? 'Lâcher la caisse' : 'Poivre');
+    $('span', btn).textContent = curl ? 'Fixer' : undo ? 'Annuler' : drop ? 'Lâcher' : 'Poivre';          // (au curling, le moteur change ce mot selon l'étape : onAction)
+    btn.setAttribute('aria-label', curl ? 'Fixer la visée, puis lancer la pierre' : undo ? 'Annuler le dernier coup' : drop ? 'Lâcher la caisse' : 'Poivre');
     [['#hud-pepper-icon', narrowHud() ? 1.8 : 2.5], ['#pad-pepper-icon', 2.7]].forEach(([sel, size]) => {
       const cv = $(sel);
       if (!cv) return;
-      const h = Math.round(size * R), w = undo && sel === '#pad-pepper-icon' ? h : Math.round(h * 0.72);
+      const h = Math.round(size * R), w = (undo || curl) && sel === '#pad-pepper-icon' ? h : Math.round(h * 0.72);
       D.paintInto(cv, w, h, (ctx) => {
+        if (curl && sel === '#pad-pepper-icon') { G5.art.drawStoneIcon(ctx, w, Math.round(h * 0.82), false); return; }
         if (undo && sel === '#pad-pepper-icon') { undoGlyph(ctx, w / 2, h * 0.5, h * 0.33, '#fffdf6'); return; }
         if (drop && sel === '#pad-pepper-icon') {
           const s = h * 0.23;
@@ -550,7 +601,7 @@
       });
     });
   }
-  /** ce que les jeux 2, 3 et 4 réservent à l'interface : avec des commandes tactiles, la croix et le bouton d'action ont leur place (à gauche et à droite en paysage, en bas en portrait) */
+  /** ce que les jeux 2 à 5 réservent à l'interface : avec des commandes tactiles, la croix et le bouton d'action ont leur place (à gauche et à droite en paysage, en bas en portrait) */
   function gameInsets() {
     const ins = { t: 70, b: 8, l: 8, r: 8 };
     if (gameId >= 3 && document.body.classList.contains('tv')) {            // télé : le puits (jeu 3) ou le plateau (jeu 4) reste dans les marges de sécurité de 5 %, comme le reste de l'interface
@@ -649,6 +700,33 @@
     onBanner: showBanner,
     onMood: (m, ms) => setMood(m, ms),
     onTier(tier) { paintGoalHat(tier); MG.audio.musicStart(tier); },       // mode infini : un autre lieu, une autre coiffe, d'autres airs
+    onEnd: (res) => safeShowResult(res),
+  };
+
+  /* ---------- HUD de Curl'Breizh : points sur l'objectif de la patinoire, pierres restantes à la place des coiffes ---------- */
+  function setupHud5(place) {
+    mood = 'normal';
+    document.body.dataset.mode = 'curling';
+    $('#hud-hint').textContent = 'OK = fixer / lancer';
+    $('#hud-score').textContent = '0';
+    $('#hud-goalfill').style.width = '0%';
+    $('#hud-goaltxt').textContent = '0/' + place.target;
+    paintGoalHat(place.tier);
+    lastLives = place.stones;
+    buildLives(place.stones, place.stones, false);
+    paintPepperIcons();                                            // le bouton tactile d'action : une pierre, et « Fixer » (puis « Lancer »)
+    requestAnimationFrame(() => { drawAvatar(); syncHudInset(); });
+  }
+  const hooks5 = {
+    onScore: showScore,
+    onLives(left, total, lost) { lastLives = left; buildLives(left, total, lost); },
+    onProgress(done, total, text) {
+      $('#hud-goalfill').style.width = (total ? Math.min(100, (done / total) * 100) : 0) + '%';
+      $('#hud-goaltxt').textContent = text || done + '/' + total;
+    },
+    onBanner: showBanner,
+    onMood: (m, ms) => setMood(m, ms),
+    onAction(label) { const sp = $('#btn-pepper span'); if (sp && sp.textContent !== label) sp.textContent = label; },
     onEnd: (res) => safeShowResult(res),
   };
 
@@ -936,8 +1014,46 @@
     openModal('result');
   }
 
+  /** fin d'une manche de Curl'Breizh : les étoiles viennent des points au-delà de l'objectif (1 à 3), la coiffe de la patinoire se gagne et la suivante se débloque */
+  function showCurlingResult(res) {
+    const places = G5.places, idx = (res.round - 1) % places.length, place = places[idx];
+    const prev = progress.best[place.id] || 0;
+    const fresh = res.win && prev > 0 && res.score > prev;
+    progress.best[place.id] = Math.max(prev, res.score);
+    if (res.win) {
+      progress.stars[place.id] = Math.max(progress.stars[place.id] || 0, res.stars);
+      const next = places[idx + 1];
+      if (next && progress.unlocked.indexOf(next.id) < 0) progress.unlocked.push(next.id);
+    }
+    save();
+    const lap = Math.floor((res.round - 1) / places.length);
+    const moreStars = res.win && res.stars < 3 ? res.starGoals[res.stars - 1] - res.score : 0;           // les points qui manquent pour l'étoile suivante
+    $('#res-title').textContent = res.win ? 'Bravo\u00a0!' : 'Perdu\u00a0!';
+    $('#res-title').style.color = res.win ? '#ffc928' : '#ff8a78';
+    $('#res-sub').textContent = res.win
+      ? place.place + '\u00a0: ' + res.score + ' points, l’objectif de ' + res.target + ' est atteint' + (res.stars === 3 ? ', et avec brio\u00a0!' : '\u00a0!') +
+        (res.stars < 3 ? ' Encore ' + moreStars + ' point' + (moreStars > 1 ? 's' : '') + ' pour la ' + (res.stars + 1) + 'e étoile.' : '') +
+        (fresh ? ' Nouveau record\u00a0!' : '') +
+        (idx === places.length - 1 ? ' Le tour de Bretagne reprend, en plus dur.' : '')
+      : res.score + ' point' + (res.score > 1 ? 's' : '') + ' sur ' + res.target + ' à ' + place.place + '. Kenavo, mais pas pour longtemps\u00a0!';
+    if (lap > 0 && res.win) $('#res-sub').textContent += ' (tour ' + (lap + 1) + ')';
+    const hh = Math.round(resHatRem() * rem());
+    D.paintInto($('#res-hat'), Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.win ? place.tier : 'ghost', { t: 1 }));
+    paintResultStars(res.stars);
+    $('#res-stats').innerHTML =
+      '<div class="stat"><b>' + res.score + '</b><span>Points</span></div>' +
+      '<div class="stat"><b>' + res.inHouse + '</b><span>Dans la maison</span></div>' +
+      '<div class="stat"><b>' + res.takeouts + '</b><span>Chassées</span></div>' +
+      '<div class="stat"><b>' + fmtTime(res.seconds) + '</b><span>Durée</span></div>';
+    $('#btn-next').hidden = !res.win;
+    $('#btn-next').toggleAttribute('data-nav-default', res.win);
+    $('#btn-again').toggleAttribute('data-nav-default', !res.win);
+    openModal('result');
+  }
+
   function showResult(res) {
     $('#screen-result .result').classList.toggle('endless', !!res.endless);
+    if (res.curling) { showCurlingResult(res); return; }
     if (res.fusion) { showFusionResult(res); return; }
     if (res.empil) { showEmpilResult(res); return; }
     if (res.galette) { showGaletteResult(res); return; }
@@ -1253,6 +1369,12 @@
     });
   }
 
+  /** les icônes de « Comment jouer ? » de Curl'Breizh : dessinées avec les mêmes fonctions que le jeu */
+  function paintHowto5() {
+    const u = rem() * (window.innerHeight < 560 ? 0.72 : 1), w = Math.round(6.2 * u), h = Math.round(4 * u);
+    $$('#screen-howto5 canvas[data-icon5]').forEach((c) => D.paintInto(c, w, h, (ctx) => G5.art.drawIcon(ctx, c.dataset.icon5, w, h)));
+  }
+
   /* ======================================================================
      Boucle d'animation de l'interface (mascotte, sparkles des coiffes)
      ====================================================================== */
@@ -1303,11 +1425,13 @@
     $('#btn-game2').addEventListener('click', () => { MG.audio.ui(); gameId = 2; go('levels'); if (!progress.howto2) { progress.howto2 = true; save(); paintHowto2(); openModal('howto2'); } });
     $('#btn-game3').addEventListener('click', () => { MG.audio.ui(); gameId = 3; go('levels'); if (!progress.howto3) { progress.howto3 = true; save(); paintHowto3(); openModal('howto3'); } });
     $('#btn-game4').addEventListener('click', () => { MG.audio.ui(); gameId = 4; go('levels'); if (!progress.howto4) { progress.howto4 = true; save(); paintHowto4(); openModal('howto4'); } });
+    $('#btn-game5').addEventListener('click', () => { MG.audio.ui(); gameId = 5; go('levels'); if (!progress.howto5) { progress.howto5 = true; save(); paintHowto5(); openModal('howto5'); } });
     // niveaux
     $('#btn-lv-back').addEventListener('click', () => { MG.audio.ui(); go('hub'); });
     $('#btn-howto').addEventListener('click', () => {
       MG.audio.ui();
-      if (gameId === 4) { openModal('howto4'); paintHowto4(); }
+      if (gameId === 5) { openModal('howto5'); paintHowto5(); }
+      else if (gameId === 4) { openModal('howto4'); paintHowto4(); }
       else if (gameId === 3) { openModal('howto3'); paintHowto3(); }
       else if (gameId === 2) { openModal('howto2'); paintHowto2(); }
       else { openModal('howto'); paintHowto(); }
@@ -1316,6 +1440,7 @@
     $('#btn-howto2-ok').addEventListener('click', () => { MG.audio.ui(); closeModal('howto2'); });
     $('#btn-howto3-ok').addEventListener('click', () => { MG.audio.ui(); closeModal('howto3'); });
     $('#btn-howto4-ok').addEventListener('click', () => { MG.audio.ui(); closeModal('howto4'); });
+    $('#btn-howto5-ok').addEventListener('click', () => { MG.audio.ui(); closeModal('howto5'); });
     $('#btn-carnet').addEventListener('click', () => { MG.audio.ui(); openModal('carnet'); renderCarnet(); });
     $('#btn-endless').addEventListener('click', () => { MG.audio.ui(); if (gameId === 4) startFusion(1, { endless: true }); else if (gameId === 3) startEmpil(1, { endless: true }); else startLevel(MG.endless.make()); });
     // « La musique » : n'apparaît que s'il y a des pistes enregistrées à créditer
@@ -1337,7 +1462,8 @@
     $('#btn-resume').addEventListener('click', () => { MG.audio.ui(); resume(); });
     /** recommence la manche en cours (ou, avec next, passe à la suivante) dans le jeu ouvert */
     const replay = (next) => {
-      if (gameId === 4) startFusion(current4.round + (next && !current4.endless ? 1 : 0), { endless: current4.endless });
+      if (gameId === 5) startCurling(current5.round + (next ? 1 : 0));
+      else if (gameId === 4) startFusion(current4.round + (next && !current4.endless ? 1 : 0), { endless: current4.endless });
       else if (gameId === 3) startEmpil(current3.round + (next && !current3.endless ? 1 : 0), { endless: current3.endless });
       else if (gameId === 2) startGalette(current2.round + (next ? 1 : 0));
       else if (next) { const i = MG.levels.indexOf(current); startLevel(MG.levels[Math.min(i + 1, MG.levels.length - 1)]); }
@@ -1371,8 +1497,8 @@
     ['pointerup', 'pointercancel'].forEach((t) => dpad.addEventListener(t, (e) => { if (e.pointerId === padPtr) { padPtr = null; setPadDir(-1); } }));
     const pepperBtn = $('#btn-pepper');
     pepperBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); pepperBtn.classList.add('on'); if (game.ext) game.ext.pepper(); });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => pepperBtn.addEventListener(t, () => pepperBtn.classList.remove('on')));
-    // un écran tactile (hors télé) : les commandes tactiles des jeux 2, 3 et 4 (croix de direction et bouton d'action) ont leur place
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => pepperBtn.addEventListener(t, () => { pepperBtn.classList.remove('on'); if (game.ext && game.ext.pepperUp) game.ext.pepperUp(); }));
+    // un écran tactile (hors télé) : les commandes tactiles des jeux 2 à 5 (croix de direction et bouton d'action) ont leur place
     const touchOn = () => {
       if (document.body.classList.contains('tv') || document.body.classList.contains('touch')) return;
       document.body.classList.add('touch');
@@ -1388,7 +1514,7 @@
       const isP = e.key === 'p' || e.key === 'P', isM = e.key === 'm' || e.key === 'M';
       if (isM) { MG.audio.toggleMute(); syncMute(); return; }
       if (rescueEnd()) { e.preventDefault(); return; }
-      if (screen === 'play' && !modalOpen() && game.ext) {            // jeux 2, 3 et 4 : les flèches se tiennent (jeu 4 : un coup par appui), OK lance le poivre (jeu 2), lâche la caisse (jeu 3) ou annule le dernier coup (jeu 4)
+      if (screen === 'play' && !modalOpen() && game.ext) {            // jeux 2 à 5 : les flèches se tiennent (jeu 4 : un coup par appui), OK lance le poivre (jeu 2), lâche la caisse (jeu 3), annule le dernier coup (jeu 4) ou fixe la visée puis lance la pierre (jeu 5)
         const z = MG.nav.zoneOf(e);
         if (z >= 0) { e.preventDefault(); game.ext.setKey(z, true, e.repeat); return; }
         if (k === 'select') { e.preventDefault(); if (!e.repeat) game.ext.pepper(); return; }
@@ -1418,6 +1544,7 @@
       if (!game.ext) return;
       const z = MG.nav.zoneOf(e);
       if (z >= 0) game.ext.setKey(z, false);
+      else if (game.ext.pepperUp && MG.nav.keyOf(e) === 'select') game.ext.pepperUp();           // Curl'Breizh : OK tenu pendant la glisse brosse des deux côtés, comme le bouton tactile
     });
     document.addEventListener('pointerdown', () => { rescueEnd(); }, true);
     // pause automatique quand la fenêtre perd le focus
@@ -1433,9 +1560,9 @@
         if (screen === 'hub') paintHub();
         if (screen === 'levels') { sizeHats(); paintLevelArt(); }
         if (screen === 'play') {
-          buildLives(lastLives, gameId >= 2 || !current ? 3 : current.lives, false);
+          buildLives(lastLives, gameId === 5 ? lastMax : gameId >= 2 || !current ? 3 : current.lives, false);
           drawAvatar(); syncHudInset();
-          if (gameId >= 2) { paintPepperIcons(); if (game.ext) game.ext.setInsets(gameInsets()); }
+          if (gameId >= 2) { paintPepperIcons(); if (game.ext) game.ext.setInsets(gameInsets()); if (gameId === 5 && g5) g5.refreshAction(); }
         }
       }, 120);
     });
@@ -1443,5 +1570,5 @@
     go('hub');
   }
 
-  MG.ui = { init, go, startLevel, startGalette, startEmpil, startFusion, pause, resume, tvBack, progress: () => progress, openModal, closeModal };
+  MG.ui = { init, go, startLevel, startGalette, startEmpil, startFusion, startCurling, pause, resume, tvBack, progress: () => progress, openModal, closeModal };
 })();
