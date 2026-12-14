@@ -1,17 +1,18 @@
-/* Curl'Breizh (jeu 5) — le moteur : Micheline lance une pierre sur la glace, et il faut viser, donner la bonne intensité, puis brosser devant la pierre pour la guider.
-   Une pierre = quatre temps :
-     1. on VISE (← →) : mais Micheline respire, et la ligne de visée suit son souffle ; OK fixe la visée à l'instant où l'on appuie (le plus calme est le meilleur) ;
+/* Curl'Breizh (jeu 5) — le moteur : un duel de curling. Micheline et son adversaire (l'un des trois rivaux, ou un ami qui joue avec elle) lancent chacun leur pierre, à tour de rôle, vers la même maison.
+   Une pierre = quatre temps pour celui qui la lance :
+     1. on VISE (← →) : mais le lanceur respire, et la ligne de visée suit son souffle ; OK fixe la visée à l'instant où l'on appuie (le plus calme est le meilleur) ;
      2. on donne l'INTENSITÉ : une jauge monte et descend, OK la fige et lance la pierre (↓ revient à la visée) ;
      3. la pierre GLISSE : ← et → font brosser d'un côté ou de l'autre (la pierre est tirée vers le côté brossé), ↑ brosse des deux côtés (elle va plus loin) ;
         les brosseurs se fatiguent : l'endurance se vide quand on brosse, et revient à chaque pierre ;
-     4. on regarde où elle s'est arrêtée, et on passe à la suivante.
-   Les pierres restent sur la glace : on marque selon les cercles de la maison, et une pierre qui en chasse une autre rapporte une prime.
-   Le moteur partage le canevas du jeu 1 (SliceGame.ext), comme ceux des jeux 2 à 4 ; les règles et la physique sont dans levels.js, le dessin dans art.js. */
+     4. on regarde où elle s'est arrêtée, et c'est à l'autre.
+   Quand c'est à l'adversaire, il réfléchit (ai.js : il essaie des tirs sur une copie de la glace), montre où il vise, lance, et ses brosseurs brossent ; OK tenu accélère le temps.
+   Quand toutes les pierres sont lancées, la manche est comptée (seule l'équipe la mieux placée marque, une fois par pierre plus proche du bouton que la meilleure de l'autre), puis on rejoue une manche.
+   Le moteur partage le canevas du jeu 1 (SliceGame.ext), comme ceux des jeux 2 à 4 ; les règles et la physique sont dans levels.js, l'adversaire dans ai.js, le dessin dans art.js. */
 (function () {
   'use strict';
   const MG = window.MG;
-  const C = MG.curling, T = C.art, U = MG.util, D = MG.draw, TAU = U.TAU, INK = D.INK;
-  const { G, CFG, DEG, TEE, RINGS } = C;
+  const C = MG.curling, A = C.ai, T = C.art, U = MG.util, D = MG.draw, TAU = U.TAU, INK = D.INK;
+  const { G, CFG, DEG, TEE } = C;
   const sfx = (name, a, b, c) => { const au = MG.audio; if (au && au[name]) au[name](a, b, c); };
   const rand = (a, b) => a + Math.random() * (b - a);
   const pickOf = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -22,15 +23,21 @@
 
   const READY_TIME = 1.9;                                   // le survol d'arrivée, avant la première pierre
   const RESULT_HOLD = 1.7, RESULT_SKIP = 0.55;              // on regarde où la pierre s'est arrêtée (OK passe plus vite)
+  const TALLY_HOLD = 3.1, TALLY_SKIP = 0.9;                 // le décompte de la manche
   const GAUGE_GRACE = 0.16;                                 // un OK trop rapide après la visée ne lance pas la pierre
-  const THROWER_X = -0.42, THROWER_Y = -0.55;               // Micheline, un peu à gauche de la ligne pour ne pas cacher la pierre
+  const THROWER_X = -0.42, THROWER_Y = -0.55;               // le lanceur, un peu à gauche de la ligne pour ne pas cacher la pierre
   const SWEEP_X = 1.0, SWEEP_WAIT_Y = 1.9;                  // les brosseurs attendent de chaque côté de la piste
   const AIM_NUDGE = 0.45 * DEG, AIM_SLOW = 0.3;             // un appui bref décale la visée de 0,45° ; en le tenant, ça accélère
-  const END_WIN = 2.8, END_LOSE = 2.3;
+  const THINK_MIN = 0.85, THINK_VAR = 0.6;                  // l'adversaire réfléchit au moins ce temps (s) : on voit qu'il prend son temps
+  const AIM_SHOW = 0.55;                                    // puis il montre où il vise
+  const BUDGET = 7;                                         // ms de calcul de l'adversaire par image : le jeu continue d'être dessiné pendant qu'il réfléchit
+  const FASTX = 3;                                          // OK tenu pendant le tour de l'adversaire : le temps passe trois fois plus vite
+  const FAST_PHASES = { think: 1, aiaim: 1, lunge: 1, slide: 1 };
+  const END_WIN = 3.0, END_LOSE = 2.4;
   const FIREWORK = ['#ffd34d', '#fff4a8', '#ffffff', '#ff8a5e', '#8fe9f5', '#a8f09a'];
   const ZONE_COLORS = { out: '#ff8a78', between: '#ffe28a', 0: '#27b655', 1: '#5fd283', 2: '#92e0a6', 3: '#bdeccb' };
 
-  /** la jauge, le souffle… : des morceaux de texte qui vont à la ligne dans une largeur donnée */
+  /** des morceaux de texte qui vont à la ligne dans une largeur donnée */
   function wrapLines(ctx, text, size, maxW) {
     ctx.font = Math.round(size) + 'px ' + T.FONT;
     const words = text.split(' '), lines = [];
@@ -42,6 +49,7 @@
     if (cur) lines.push(cur);
     return lines;
   }
+  const plural = (n, one, many) => n + ' ' + (n > 1 ? many || one + 's' : one);
 
   class CurlingGame {
     constructor(host, hooks) {
@@ -50,17 +58,21 @@
       this.isCurling = true;
       this.mode = 'idle'; this.paused = false; this.endSent = false; this.endT = 0;
       this.lv = null; this.run = null; this.round = 1; this.scene = 'cancale';
+      this.duo = false; this.names = ['Micheline', 'Yannig']; this.looks = ['micheline', 'yannig'];
+      this.turn = 0; this.human = true; this.rng = Math.random;
+      this.thinker = null; this.plan = null; this.exec = null; this.sweeper = null; this.thinkMin = 1; this.fast = false;
+      this.aims = [0, 0]; this.endRes = null; this.tallyIds = null; this.tallyRing = null; this.draw = false;
       this.ins = { t: 70, b: 8, l: 8, r: 8 };
       this.t = 0; this.time = 0;
       this.cam = new T.Cam(); this.pose = {}; this.poseA = null; this.poseH = null; this.focus = 1;
-      this.phase = 'aim'; this.phaseT = 0;
+      this.phase = 'wait'; this.phaseT = 0;
       this.keys = [false, false, false, false]; this.hold = [0, 0, 0, 0]; this.ignore = [false, false, false, false];
       this.bt = 0; this.gt = 0; this.aim = 0; this.locked = 0; this.reach = 0; this.zones = null; this.mark = null; this.gnow = 0;
-      this.thr = { x: THROWER_X, y: THROWER_Y, crouch: 0.7, cheer: 0, sad: 0, lean: 0 };
-      this.sw = [{ x: -SWEEP_X, y: SWEEP_WAIT_Y, run: 0, scrub: 0, moving: false }, { x: SWEEP_X, y: SWEEP_WAIT_Y, run: 0.5, scrub: 0, moving: false }];
+      this.thr = this._newThrower();
+      this.sw = this._newSweepers();
       this.parts = []; this.texts = []; this.shake = 0; this.flashT = 0; this.moodT = 0;
       this.lay = null; this.static = null; this.slideOn = false;
-      this.reached = false; this.verdict = null; this.lastClack = -9; this.padBrush = false;
+      this.verdict = null; this.lastClack = -9; this.padBrush = false;
     }
 
     _emit(name, a, b, c, d) {
@@ -68,44 +80,57 @@
       if (!h) return;
       try { h(a, b, c, d); } catch (err) { if (!this._hookWarned) { this._hookWarned = true; console.error('Erreur dans l’interface (' + name + ')', err); } }
     }
+    _newThrower() { return { x: THROWER_X, y: THROWER_Y, crouch: 0.7, cheer: 0, sad: 0, lean: 0, look: 'micheline', enter: 0, side: -1, cheerT: 0, sadT: 0 }; }
+    _newSweepers() { return [{ x: -SWEEP_X, y: SWEEP_WAIT_Y, run: 0, scrub: 0, moving: false }, { x: SWEEP_X, y: SWEEP_WAIT_Y, run: 0.5, scrub: 0, moving: false }]; }
+    /** à qui est la pierre : la lanceuse (équipe 0) est toujours une personne ; l'équipe 1 aussi quand on joue à deux */
+    _isHuman(team) { return team === 0 || this.duo; }
 
     /* ------------------------------------------------------------------
-       Mise en place d'une manche
+       Mise en place d'une partie
        ------------------------------------------------------------------ */
-    /** round : 1 = Cancale, 2 = Saint-Malo, 3 = Mont-Saint-Michel, puis on refait le tour, en plus dur */
-    start(round) {
-      const lv = C.round(round || 1);
+    /** round : 1 = Cancale, 2 = Saint-Malo, 3 = Mont-Saint-Michel, puis on refait le tour, en plus dur ; opts.duo : deux joueurs à la maison au lieu de l'adversaire */
+    start(round, opts) {
+      opts = opts || {};
+      const lv = C.round(round || 1), rv = lv.rival;
       this._slideStop();
       this.lv = lv; this.round = lv.round; this.scene = lv.scene;
       this.host.setScene(lv.scene);
-      this.run = new C.Run(lv);
+      this.duo = !!opts.duo;
+      this.names = this.duo ? ['Joueur 1', 'Joueur 2'] : ['Micheline', rv.name];
+      this.looks = this.duo ? ['micheline', 'yannig'] : ['micheline', rv.id];
+      this.run = new C.Match(lv, this.duo ? 1 : 0);                 // la lanceuse a la dernière pierre de la première manche (à deux : le joueur 2)
       this.t = 0; this.time = 0; this.bt = 0; this.gt = 0;
-      this.mode = 'ready'; this.readyT = READY_TIME; this.paused = false; this.endSent = false; this.endT = 0;
-      this.phase = 'aim'; this.phaseT = 0;
-      this.aim = 0; this.locked = 0; this.reach = 0; this.zones = null; this.mark = null; this.gnow = 0;
+      this.mode = 'ready'; this.readyT = READY_TIME; this.paused = false; this.endSent = false; this.endT = 0; this.draw = false;
+      this.phase = 'wait'; this.phaseT = 0; this.turn = this.run.next; this.human = this._isHuman(this.turn);
+      this.aim = 0; this.aims = [0, 0]; this.locked = 0; this.reach = 0; this.zones = null; this.mark = null; this.gnow = 0;
+      this.thinker = this.plan = this.exec = this.sweeper = null; this.fast = false; this.endRes = null; this.tallyIds = null; this.tallyRing = null;
       this.keys.fill(false); this.hold.fill(0); this.ignore.fill(false); this.padBrush = false;
       this.parts.length = 0; this.texts.length = 0; this.shake = 0; this.flashT = 0; this.moodT = 0;
-      this.thr = { x: THROWER_X, y: THROWER_Y, crouch: 0.7, cheer: 0, sad: 0, lean: 0 };
-      this.sw = [{ x: -SWEEP_X, y: SWEEP_WAIT_Y, run: 0, scrub: 0, moving: false }, { x: SWEEP_X, y: SWEEP_WAIT_Y, run: 0.5, scrub: 0, moving: false }];
-      this.focus = 1; this.reached = false; this.verdict = null;
+      this.thr = this._newThrower(); this.thr.look = this.looks[this.turn]; this.thr.side = this.turn ? 1 : -1;
+      this.sw = this._newSweepers();
+      this.focus = 1; this.verdict = null;
       this.layout();
-      this._emit('onScore', 0);
-      this._emit('onLives', lv.stones, lv.stones, false);
+      this._emit('onScore', 0, 0);
+      this._emit('onMatch', this._info());
+      this._emit('onOrder', this.run.order.slice(), 0);
       this._progress();
       this._action();
-      this._emit('onBanner', lv.name, lv.place + ' · ' + lv.target + ' points', 1500);
+      this._emit('onBanner', lv.place, this.duo ? 'Joueur 1 contre Joueur 2' : 'Toi contre ' + rv.name + ', ' + rv.title, 1700);
       this._emit('onMood', 'normal', 700);
       sfx('tick');
     }
 
-    /** barre du HUD : les points sur l'objectif */
-    _progress() {
-      const run = this.run, lv = this.lv;
-      this._emit('onProgress', run.score, lv.target, run.score + '/' + lv.target);
+    /** l'état de la partie, pour l'interface : manche en cours, points, qui a la dernière pierre */
+    _info() {
+      const m = this.run;
+      return { end: m.end, ends: m.ends, extra: m.extra, score: m.score.slice(), card: [m.card[0].slice(), m.card[1].slice()], hammer: m.hammer, names: this.names.slice(), duo: this.duo };
     }
-    /** le texte du bouton d'action tactile suit la phase : Fixer la visée, Lancer, puis Brosse */
+    /** barre du HUD : les pierres lancées dans la manche */
+    _progress() { const m = this.run; this._emit('onProgress', m.thrown, m.order.length); }
+    /** le texte du bouton d'action tactile suit l'étape : Fixer la visée, Lancer, Brosse… ; pendant le tour de l'adversaire, Accélérer */
     _action() {
-      this._emit('onAction', this.phase === 'power' ? 'Lancer' : this.phase === 'aim' || this.mode === 'ready' ? 'Fixer' : this.phase === 'slide' ? 'Brosse' : this.phase === 'result' ? 'Suite' : 'OK');
+      const ph = this.phase, ai = !this.human && FAST_PHASES[ph];
+      this._emit('onAction', ai ? 'Accélérer' : ph === 'power' ? 'Lancer' : ph === 'aim' || this.mode === 'ready' ? 'Fixer' : ph === 'slide' ? 'Brosse' : ph === 'result' || ph === 'tally' ? 'Suite' : 'OK');
     }
     /** l'interface a retracé le bouton (l'écran a changé de taille) : on lui redonne son mot */
     refreshAction() { this._action(); }
@@ -136,15 +161,15 @@
         lay.left = { x: vp.x - GAP - dockW, y: area.y + 6, w: dockW, h: ah - 12 };
         lay.right = { x: vp.x + vp.w + GAP, y: area.y + 6, w: dockW, h: ah - 12 };
         const titleH = c * 1.05, pad = c * 0.55;
-        // dock de gauche : le souffle (ballon et pendule), puis, s'il reste de la place, les pierres déjà lancées et un conseil
-        const L = lay.left, per = 4, cell = Math.min((L.w - c * 1.2) / per, c * 2.5), rows = Math.ceil(lv.stones / per);
+        // dock de gauche : le souffle (ballon et pendule), puis, s'il reste de la place, le tableau des manches et un conseil
+        const L = lay.left;
         const R = clamp(Math.min((L.w - c * 1.4) / 2.35, (L.h - titleH - pad * 2) * 0.27), 15, 62);
         lay.balloon = { cx: L.x + L.w / 2, cy: L.y + titleH + pad + R * 1.1, R };
         const penBottom = lay.balloon.cy + R * 1.65, foot = L.y + L.h - pad;
-        const boardH = rows * cell + c * 1.1, tipSize = c * 0.64;
+        const rowH = clamp(c * 1.45, 20, 34), boardH = rowH * 3 + c * 1.1, tipSize = c * 0.64;
         lay.board = null; lay.tip = null;
         let free = foot - penBottom - pad;
-        if (cell >= 20 && free >= boardH + c * 0.4) { lay.board = { x: L.x + (L.w - cell * per) / 2, y: foot - rows * cell, cell, per, rows }; free -= boardH + c * 0.4; }
+        if (L.w >= 150 && free >= boardH + c * 0.4) { lay.board = { x: L.x + c * 0.7, y: foot - rowH * 3, w: L.w - c * 1.4, rowH }; free -= boardH + c * 0.4; }
         if (tipSize >= 9.5 && free >= tipSize * 1.2 * 3) lay.tip = { x: L.x + c * 0.7, y: penBottom + pad + tipSize * 0.6, w: L.w - c * 1.4, size: tipSize, lines: Math.min(6, Math.floor(free / (tipSize * 1.2))) };
         // dock de droite : la jauge d'intensité (haute), et l'endurance des brosseurs
         const Rt = lay.right, gw = clamp(dockW * 0.17, 20, 40), gy0 = Rt.y + titleH + pad * 1.2, gy1 = Rt.y + Rt.h - c * 4.3;
@@ -170,6 +195,8 @@
       lay.vp = vp;
       const hs = clamp(vp.h * 0.046, 14, 27);
       lay.hint = { x: vp.x + vp.w / 2, y: vp.y + vp.h - hs * 1.15, size: hs, maxW: Math.min(vp.w * 0.96, 560) };
+      const ts = clamp(vp.h * 0.036, 12, 22);
+      lay.tag = { x: vp.x + vp.w / 2, y: vp.y + ts * 1.15, size: ts, maxW: Math.min(vp.w * 0.92, 520) };
       lay.unit = clamp(Math.min(vp.w, vp.h) * 0.05, 15, 32);
       this.lay = lay; this.poseA = poseA; this.poseH = poseH;
       this._buildStatic();
@@ -196,7 +223,7 @@
     }
 
     /* ------------------------------------------------------------------
-       Entrées : ← → pour viser, OK pour fixer puis lancer, ← → ↑ pour brosser
+       Entrées : ← → pour viser, OK pour fixer puis lancer, ← → ↑ pour brosser ; pendant le tour de l'adversaire, OK tenu accélère
        ------------------------------------------------------------------ */
     /** dir : 0 haut, 1 droite, 2 bas, 3 gauche ; repeat : vrai pour une répétition automatique du clavier */
     setKey(dir, down, repeat) {
@@ -205,24 +232,27 @@
       if (this.mode !== 'play' || this.paused) return;
       const was = this.keys[dir];
       this.keys[dir] = true;
-      if (was || repeat) return;
+      if (was || repeat || !this.human) return;
       if (this.phase === 'aim' && (dir === 1 || dir === 3)) this._nudge(dir === 1 ? 1 : -1);
       else if (this.phase === 'power' && dir === 2 && this.phaseT > 0.1) { this._toAim(); sfx('nav'); }
     }
-    releaseKeys() { this.keys.fill(false); this.hold.fill(0); this.ignore.fill(false); this.padBrush = false; }
-    /** la touche d'action : fixer la visée, puis lancer */
+    releaseKeys() { this.keys.fill(false); this.hold.fill(0); this.ignore.fill(false); this.padBrush = false; this.fast = false; }
+    /** la touche d'action : fixer la visée, puis lancer ; quand c'est à l'adversaire, tenue, elle accélère */
     pepper() {
       if (this.paused) return false;
       if (this.mode === 'ready') { this.readyT = Math.min(this.readyT, 0.01); return true; }
       if (this.mode !== 'play') return false;
-      if (this.phase === 'aim') { this._lockAim(); return true; }
-      if (this.phase === 'power') { if (this.phaseT < GAUGE_GRACE) return false; this._throw(); return true; }
-      if (this.phase === 'result' && this.phaseT > RESULT_SKIP) { this._nextStone(); return true; }
-      if (this.phase === 'slide') { this.padBrush = true; return true; }                 // le bouton tactile « Brosse » : tenu, il brosse des deux côtés
+      const ph = this.phase;
+      if (ph === 'tally') { if (this.phaseT > TALLY_SKIP) { this._afterTally(); return true; } return false; }
+      if (ph === 'result') { if (this.phaseT > RESULT_SKIP) { this._nextStone(); return true; } return false; }
+      if (!this.human) { if (FAST_PHASES[ph]) { this.fast = true; return true; } return false; }
+      if (ph === 'aim') { this._lockAim(); return true; }
+      if (ph === 'power') { if (this.phaseT < GAUGE_GRACE) return false; this._throw(); return true; }
+      if (ph === 'slide') { this.padBrush = true; return true; }                 // le bouton tactile « Brosse » : tenu, il brosse des deux côtés
       return false;
     }
     /** le bouton d'action est relâché */
-    pepperUp() { this.padBrush = false; }
+    pepperUp() { this.padBrush = false; this.fast = false; }
     action() { return this.pepper(); }
     _nudge(sgn) { this.aim = clamp(this.aim + sgn * AIM_NUDGE, -CFG.aimMax, CFG.aimMax); }
 
@@ -234,12 +264,58 @@
     resume() { this.paused = false; this.host._last = 0; this._slideSync(); }
 
     /* ------------------------------------------------------------------
+       Le tour de qui lance
+       ------------------------------------------------------------------ */
+    /** une nouvelle pierre : on regarde à qui c'est (ou, s'il n'y en a plus, on compte la manche) */
+    _startTurn() {
+      const run = this.run, team = run.next;
+      if (team < 0) { this._tally(); return; }
+      this.turn = team; this.human = this._isHuman(team);
+      this.verdict = null; this.padBrush = false; this.moodT = 0;
+      const th = this.thr;
+      th.look = this.looks[team]; th.side = team ? 1 : -1; th.enter = 1; th.cheerT = 0; th.sadT = 0;
+      for (let i = 0; i < 2; i++) { const sw = this.sw[i]; sw.x = (i ? 1 : -1) * (G.half + 1.4); sw.y = SWEEP_WAIT_Y + 0.6; }            // les brosseurs de l'équipe arrivent sur la glace
+      this.plan = this.exec = this.sweeper = null; this.zones = null; this.mark = null; this.gnow = 0; this.gt = 0;
+      if (this.human) {
+        this.aim = this.aims[team];
+        this._toAim();
+        if (this.duo) sfx('tick');
+      } else this._beginThink();
+      this._emit('onOrder', run.order.slice(), run.thrown);
+      this._progress();
+    }
+    /** l'adversaire réfléchit : il essaie des tirs sur une copie de la glace (en morceaux, pour que le jeu continue d'être dessiné) */
+    _beginThink() {
+      this.phase = 'think'; this.phaseT = 0;
+      this.thinker = new A.Thinker(this.run.sim, this.lv, this.turn, this.lv.rival.skill, this.rng);
+      this.thinkMin = THINK_MIN + this.rng() * THINK_VAR;
+      this._action();
+    }
+    /** il a choisi : il se place, montre où il vise (la cible), et son tir part avec les erreurs de son niveau */
+    _aiAim() {
+      const sk = this.lv.rival.skill;
+      this.plan = this.thinker.plan;
+      this.exec = A.execute(this.plan, sk, this.rng);
+      this.locked = this.exec.a; this.reach = this.exec.s;
+      this.phase = 'aiaim'; this.phaseT = 0;
+      sfx('clock');
+    }
+    _aiThrow() {
+      this.gnow = 0;
+      this.sweeper = new A.Sweeper(this.plan, this.turn, A.brushParams(this.lv.rival.skill.brush), this.rng);
+      this.phase = 'lunge'; this.phaseT = 0;
+      this._action();
+      sfx('clock');
+    }
+
+    /* ------------------------------------------------------------------
        Les phases d'une pierre
        ------------------------------------------------------------------ */
     _toAim() { this.phase = 'aim'; this.phaseT = 0; this._action(); }
     /** la visée est fixée à l'instant où l'on appuie : l'angle voulu, plus ce que le souffle y ajoute à ce moment-là */
     _lockAim() {
       const lv = this.lv;
+      this.aims[this.turn] = this.aim;
       this.locked = clamp(this.aim + C.swayAt(this.bt, lv), -CFG.aimMax * 1.5, CFG.aimMax * 1.5);
       this.phase = 'power'; this.phaseT = 0; this.gt = 0; this.gnow = 0;
       this._zones();
@@ -248,7 +324,7 @@
     }
     /** les couleurs de la jauge pour la visée fixée : où la pierre s'arrêterait, de la plus courte à la plus longue portée */
     _zones() {
-      const lv = this.lv, N = 120, z = [];
+      const N = 120, z = [];
       let best = 9, bestG = 0.5, cur = null;
       for (let i = 0; i <= N; i++) {
         const g = i / N, l = this._land(this.locked, C.reachOf(g));
@@ -270,7 +346,7 @@
       out.kind = out.ring < 0 ? 'between' : 'house';
       return out;
     }
-    /** OK sur la jauge : l'intensité est fixée, Micheline s'élance */
+    /** OK sur la jauge : l'intensité est fixée, le lanceur s'élance */
     _throw() {
       this.reach = C.reachOf(this.gnow);
       this.phase = 'lunge'; this.phaseT = 0;
@@ -282,7 +358,8 @@
       const run = this.run, st = run.throwStone(this.locked, this.reach);
       if (!st) return;
       this.phase = 'slide'; this.phaseT = 0;
-      this._emit('onLives', run.left, this.lv.stones, true);
+      this._emit('onOrder', run.order.slice(), run.thrown);
+      this._progress();
       this._action();
       this._puff(0, G.rel, 5, 0.6);
       this.shake = Math.max(this.shake, 0.06);
@@ -294,9 +371,9 @@
       const l = k[3] && !ig[3], r = k[1] && !ig[1], u = (k[0] && !ig[0]) || this.padBrush;
       return [l || u, r || u];
     }
-    /** la pierre est arrêtée : on la juge (cercle, bande, ligne), on le dit, et on attend un instant avant la suivante */
+    /** la pierre est arrêtée : on la juge (cercle, bande, ligne), on dit où en est la manche, et on attend un instant avant la suivante */
     _done(last) {
-      const run = this.run, lv = this.lv, st = last.stone;
+      const st = last.stone;
       this._slideStop();
       this.padBrush = false;
       this.phase = 'result'; this.phaseT = 0;
@@ -306,66 +383,125 @@
       const yy = Math.min(st.y, G.back - 0.2), xx = clamp(st.x, -0.9, 0.9), z = 1.15;
       this._text(xx, yy, z, v.title, v.color, 1.0, 2.3);
       if (v.sub) this._text(xx, yy, z - 0.42, v.sub, '#ffffff', 0.6, 2.3);
-      this._emit('onScore', run.score);
+      this._emit('onOrder', this.run.order.slice(), this.run.thrown);
       this._progress();
-      this._emit('onMood', v.good ? 'wow' : v.bad ? 'ouch' : 'happy', 1100);
+      this._emit('onMood', v.mood, 1100);
       this.moodT = 1.6; this.thr.cheerT = v.good ? 1 : 0; this.thr.sadT = v.bad ? 1 : 0;
-      sfx('cresult', last.out ? -1 : last.ring);
-      if (last.ring === 0 && !last.out) { this._confetti(st.x, st.y, 14); this.flashT = 0.25; }
-      else if (v.good && !last.out) this._confetti(st.x, st.y, 8);
-      if (!this.reached && run.score >= lv.target) {
-        this.reached = true;
-        this._emit('onBanner', 'Objectif atteint !', run.over ? '' : '2e étoile à ' + lv.stars[0] + ' points, 3e à ' + lv.stars[1], 2200);
-        sfx('star', 1);
-      }
+      const mine = this._isHuman(last.team);
+      sfx('cresult', mine ? (last.out ? -1 : last.ring) : last.out ? -1 : last.ring >= 0 && last.ring <= 1 ? 3 : -1);
+      if (mine && last.ring === 0 && !last.out) { this._confetti(st.x, st.y, 14); this.flashT = 0.25; }
+      else if (mine && v.good && !last.out) this._confetti(st.x, st.y, 8);
     }
+    /** ce que la pierre a fait (cercle, bande, pierres chassées) et ce que vaut la manche à cet instant ; mood : la réaction de Micheline */
     _judge(last) {
-      const takes = last.takeouts, bonus = takes > 0 ? (takes > 1 ? takes + ' pierres chassées ' : 'Pierre chassée ') + '+' + takes * CFG.takeBonus : '';
-      let title, sub = '', color = '#ffffff', good = false, bad = false;
-      if (last.out === 'short') { title = 'Trop courte !'; sub = 'Elle n’a pas passé la ligne'; color = '#ff8a78'; bad = true; }
-      else if (last.out === 'side') { title = 'Dans la bande !'; sub = 'Pierre éliminée'; color = '#ff8a78'; bad = true; }
-      else if (last.out === 'back') { title = 'Trop longue !'; sub = 'Elle est sortie au fond'; color = '#ff8a78'; bad = true; }
-      else if (last.ring === 0) { title = 'Bouton !'; sub = '+' + RINGS[0].pts + ' points'; color = '#ffd34d'; good = true; }
-      else if (last.ring === 1) { title = 'Cercle rouge !'; sub = '+' + RINGS[1].pts + ' points'; color = '#ffb09f'; good = true; }
-      else if (last.ring === 2) { title = 'Cercle blanc'; sub = '+' + RINGS[2].pts + ' points'; color = '#ffffff'; }
-      else if (last.ring === 3) { title = 'Cercle bleu'; sub = '+' + RINGS[3].pts + ' point'; color = '#bcd7ff'; }
-      else { title = 'Hors de la maison'; sub = 'Pas de point'; color = '#cfd8ea'; }
-      if (bonus) { sub = sub ? sub + ' · ' + bonus : bonus; good = true; bad = false; if (last.out) title = title + ' '; }
-      return { title, sub, color, good, bad };
+      const t = last.takes, tm = last.team, ld = last.lead;
+      let title, color = '#ffffff', good = false, bad = false;
+      if (last.out === 'short') { title = 'Trop courte !'; color = '#ff8a78'; bad = true; }
+      else if (last.out === 'side') { title = 'Dans la bande !'; color = '#ff8a78'; bad = true; }
+      else if (last.out === 'back') { title = 'Trop longue !'; color = '#ff8a78'; bad = true; }
+      else if (last.ring === 0) { title = 'Bouton !'; color = '#ffd34d'; good = true; }
+      else if (last.ring === 1) { title = 'Cercle rouge !'; color = '#ffb09f'; good = true; }
+      else if (last.ring === 2) { title = 'Cercle blanc'; }
+      else if (last.ring === 3) { title = 'Cercle bleu'; color = '#bcd7ff'; }
+      else if (last.house) { title = 'Au bord de la maison'; color = '#e6ecf8'; }
+      else { title = 'Hors de la maison'; color = '#cfd8ea'; }
+      if (t.opp > 0) { title = t.opp > 1 ? t.opp + ' pierres chassées !' : 'Pierre chassée !'; color = '#ffd34d'; good = true; bad = false; }
+      else if (t.own > 0) { title = 'Pierre perdue !'; color = '#ff8a78'; good = false; bad = true; }
+      let sub;
+      if (ld.team < 0) sub = 'Maison vide';
+      else sub = (this.duo ? this.names[ld.team] + ' mène' : ld.team === 0 ? 'Tu mènes' : this.names[1] + ' mène') + ' · ' + plural(ld.pts, 'point');
+      // la réaction de Micheline : contente d'un bon tir de son camp, ou d'une bêtise de l'adversaire
+      let mood = 'happy';
+      if (this._isHuman(tm)) mood = good ? 'wow' : bad ? 'ouch' : 'happy';
+      else mood = good ? 'ouch' : bad ? 'wow' : 'normal';
+      return { title, sub, color, good, bad, mood };
     }
-    _nextStone() {
-      if (this.run.over) { this._endRound(); return; }
-      this.verdict = null;
-      this._toAim();
-      this.moodT = 0;
-    }
-    _endRound() {
-      const run = this.run, lv = this.lv, win = run.won;
-      this.mode = win ? 'won' : 'lost'; this.phase = 'end'; this.endT = win ? END_WIN : END_LOSE;
+    _nextStone() { this._startTurn(); }
+
+    /* ------------------------------------------------------------------
+       La fin d'une manche, puis de la partie
+       ------------------------------------------------------------------ */
+    /** toutes les pierres sont lancées : on compte (la pierre la plus proche du bouton décide) */
+    _tally() {
+      const run = this.run, res = run.closeEnd(), sc = run.score;
+      this.endRes = res; this.tallyIds = new Set(res.ids);
+      // le cercle qui sépare les pierres qui comptent des autres : la distance de la meilleure pierre de l'adversaire
+      let rad = 0;
+      if (res.team >= 0) { rad = 9; for (const s of run.sim.stones) if (C.inHouse(s) && s.team !== res.team) rad = Math.min(rad, Math.hypot(s.x, s.y - TEE)); }
+      this.tallyRing = res.team >= 0 && rad < 9 ? rad : null;
+      this.phase = 'tally'; this.phaseT = 0; this.verdict = null; this.texts.length = 0;
       this._action();
-      this._emit('onScore', run.score);
-      this._progress();
-      if (win) {
-        this._emit('onBanner', 'Bravo !', run.score + ' points', 2300);
+      this._emit('onScore', sc[0], sc[1]);
+      this._emit('onMatch', this._info());
+      let title, mood = 'normal', good = false;
+      const nm = this.names;
+      if (res.team < 0) title = 'Manche nulle';
+      else if (this.duo) title = nm[res.team] + ' marque ' + res.pts;
+      else if (res.team === 0) { title = 'Tu marques ' + res.pts + ' !'; good = true; mood = 'wow'; }
+      else { title = nm[1] + ' marque ' + res.pts; mood = 'ouch'; }
+      const sub = (this.duo ? nm[0] : 'Toi') + ' ' + sc[0] + ' – ' + sc[1] + ' ' + nm[1];
+      this._text(0, TEE + 2.35, 0.4, title, good ? '#ffd34d' : res.team < 0 ? '#e6ecf8' : '#ffffff', 1.5, TALLY_HOLD - 0.3);
+      this._text(0, TEE + 2.35, 0.4, sub, '#ffffff', 0.7, TALLY_HOLD - 0.3, 1.5);           // posé juste sous le titre, quel que soit le cadrage
+      this._emit('onMood', mood, 1500);
+      this.moodT = 2.2; this.thr.cheerT = good ? 1 : 0; this.thr.sadT = !good && res.team === 1 && !this.duo ? 1 : 0;
+      if (res.team >= 0) { sfx('star', res.team === 0 || this.duo ? 1 : 0); if (res.team === 0 || this.duo) for (let i = 0; i < 3; i++) this._confetti(rand(-1, 1), TEE + rand(-0.8, 0.8), 7); }
+      else sfx('miss');
+    }
+    _afterTally() {
+      const run = this.run;
+      if (run.over) { this._endMatch(); return; }
+      run.nextEnd();
+      this.tallyIds = null; this.tallyRing = null; this.endRes = null;
+      this.parts.length = 0;
+      this._emit('onMatch', this._info());
+      this._emit('onOrder', run.order.slice(), 0);
+      const hm = run.hammer, last = this.duo ? this.names[hm] : hm === 0 ? 'Tu' : this.names[1];
+      this._emit('onBanner', run.extra ? 'Manche décisive' : 'Manche ' + run.end, last + (hm === 0 && !this.duo ? ' lances' : ' lance') + ' en dernier', 1500);
+      this._startTurn();
+    }
+    _endMatch() {
+      const run = this.run, w = run.winner, draw = w < 0, sc = run.score;
+      const win = !draw && (this.duo || w === 0);
+      this.mode = win ? 'won' : 'lost'; this.phase = 'end'; this.endT = win ? END_WIN : END_LOSE; this.draw = draw;
+      this.fast = false;
+      this._action();
+      const th = this.thr, nm = this.names, txt = sc[0] + ' – ' + sc[1];
+      th.enter = 1; th.side = w === 1 ? 1 : -1; th.look = this.looks[w === 1 ? 1 : 0];
+      this.moodT = 9; th.cheerT = 0; th.sadT = 0;
+      if (draw) {
+        this._emit('onBanner', 'Égalité !', txt, 2200);
+        this._emit('onMood', 'happy', 1800);
+        sfx('star', 1);
+      } else if (this.duo) {
+        this._emit('onBanner', nm[w] + ' gagne !', txt, 2400);
         this._emit('onMood', 'wow', 2400);
-        this.thr.cheerT = 1; this.moodT = 9;
+        th.cheerT = 1;
+        for (let i = 0; i < 5; i++) this._confetti(rand(-1.6, 1.6), rand(TEE - 3, TEE + 1.5), 12);
+        sfx('win');
+      } else if (win) {
+        this._emit('onBanner', 'Victoire !', txt + ' contre ' + nm[1], 2400);
+        this._emit('onMood', 'wow', 2400);
+        th.cheerT = 1;
         for (let i = 0; i < 5; i++) this._confetti(rand(-1.6, 1.6), rand(TEE - 3, TEE + 1.5), 12);
         sfx('win');
       } else {
-        this._emit('onBanner', 'Raté !', 'Il manquait ' + Math.max(1, lv.target - run.score) + ' point' + (lv.target - run.score > 1 ? 's' : ''), 2100);
+        this._emit('onBanner', 'Défaite…', txt + ' contre ' + nm[1], 2200);
         this._emit('onMood', 'ouch', 1800);
-        this.thr.sadT = 1; this.moodT = 9;
+        th.cheerT = 1;                                                 // c'est l'adversaire qui saute de joie
         sfx('lose');
       }
     }
     _finish() {
       if (this.endSent) return;
       this.endSent = true;
-      const lv = this.lv, run = this.run, win = this.mode === 'won';
-      const inHouse = run.sim.stones.filter((s) => s.team === 0 && !s.out && C.ringAt(s.x, s.y) >= 0).length;
+      const lv = this.lv, run = this.run, win = this.mode === 'won', margin = run.margin;
+      let takeouts = 0;
+      for (const h of run.history) if (h.team === 0) takeouts += h.takes.opp;
       this._emit('onEnd', {
-        curling: true, win, stars: win ? C.starsFor(run.score, lv) : 0, round: this.round, levelId: lv.id, name: lv.name, place: lv.place, tier: lv.tier, scene: this.scene,
-        score: run.score, target: lv.target, starGoals: lv.stars, stones: lv.stones, best: run.best, inHouse, takeouts: Math.round(run.sim.bonus / CFG.takeBonus), seconds: Math.round(this.time),
+        curling: true, duo: this.duo, win, draw: this.draw, winner: run.winner, stars: win && !this.duo ? C.starsFor(margin, lv) : 0,
+        round: this.round, levelId: lv.id, name: lv.name, place: lv.place, tier: lv.tier, scene: this.scene, names: this.names.slice(),
+        you: run.score[0], opp: run.score[1], margin, card: [run.card[0].slice(), run.card[1].slice()], ends: lv.ends, played: run.card[0].length,
+        rival: lv.rival.name, rivalId: lv.rival.id, stones: lv.stones, starGoals: lv.stars, takeouts, seconds: Math.round(this.time),
       });
     }
 
@@ -380,15 +516,17 @@
 
     update(dt) {
       if (!this.lv) return;
+      const real = dt;
+      if (this.fast && this.mode === 'play' && !this.human && FAST_PHASES[this.phase]) dt *= FASTX;
       this.t += dt; this.bt += dt;
       this.shake = Math.max(0, this.shake - dt * 2.6);
       this.flashT = Math.max(0, this.flashT - dt);
       this._updateFx(dt);
       if (this.mode === 'ready') {
         this.readyT -= dt;
-        if (this.readyT <= 0) { this.mode = 'play'; this.phase = 'aim'; this.phaseT = 0; this._action(); this._emit('onBanner', 'C’est parti !', '', 700); sfx('go'); }
+        if (this.readyT <= 0) { this.mode = 'play'; this._startTurn(); this._emit('onBanner', 'C’est parti !', '', 700); sfx('go'); }
       } else if (this.mode === 'play') {
-        this.time += dt;
+        this.time += real;
         this.phaseT += dt;
         this._updatePhase(dt);
       } else if ((this.mode === 'won' || this.mode === 'lost') && !this.endSent) {
@@ -400,27 +538,35 @@
     }
 
     _updatePhase(dt) {
-      const lv = this.lv, run = this.run;
-      if (this.phase === 'aim') {
+      const lv = this.lv, run = this.run, ph = this.phase;
+      if (ph === 'aim') {
         const dir = (this.keys[1] ? 1 : 0) - (this.keys[3] ? 1 : 0);
         for (const d of [1, 3]) this.hold[d] = this.keys[d] ? this.hold[d] + dt : 0;
         if (dir) {
           const h = this.hold[dir > 0 ? 1 : 3], sp = CFG.aimSpeed * (AIM_SLOW + (1 - AIM_SLOW) * clamp01(h / 0.7));
           this.aim = clamp(this.aim + dir * sp * dt, -CFG.aimMax, CFG.aimMax);
         }
-      } else if (this.phase === 'power') {
+      } else if (ph === 'power') {
         this.gnow = C.gaugeAt(this.gt, lv);
         this.gt += dt;
-      } else if (this.phase === 'lunge') {
+      } else if (ph === 'think') {
+        if (!this.thinker.done) this.thinker.step(BUDGET);
+        if (this.thinker.done && this.phaseT >= this.thinkMin) this._aiAim();
+      } else if (ph === 'aiaim') {
+        if (this.phaseT >= AIM_SHOW) this._aiThrow();
+      } else if (ph === 'lunge') {
+        if (!this.human) this.gnow = this.exec.g * easeOut(this.phaseT / 0.3);
         if (this.phaseT >= CFG.lunge) this._release();
-      } else if (this.phase === 'slide') {
-        const b = this._brushInput();
-        run.setBrush(b[0], b[1]);
+      } else if (ph === 'slide') {
+        if (this.human) { const b = this._brushInput(); run.setBrush(b[0], b[1]); }
+        else { const k = this.sweeper.update(run.sim, dt); run.setBrush(k.l, k.r); }
         const ev = run.advance(dt);
         this._handle(ev);
         this._slideSync();
-      } else if (this.phase === 'result') {
+      } else if (ph === 'result') {
         if (this.phaseT >= RESULT_HOLD) this._nextStone();
+      } else if (ph === 'tally') {
+        if (this.phaseT >= TALLY_HOLD) this._afterTally();
       }
     }
 
@@ -428,7 +574,6 @@
       for (const e of evs) {
         if (e.t === 'hit') this._impact(e);
         else if (e.t === 'out') this._out(e.stone, e.why);
-        else if (e.t === 'takeout') { this._text(e.stone.x, Math.min(e.stone.y, G.back), 0.6, '+' + CFG.takeBonus, '#ffd34d', 0.9, 1.3); sfx('star', 0); }
         else if (e.t === 'done') this._done(e.last);
       }
     }
@@ -444,30 +589,30 @@
       if (why !== 'short') sfx('cout');
     }
 
-    /** la caméra suit la pierre : de loin pour viser, de près (la maison) quand elle approche ; revient pour la suivante */
+    /** la caméra suit la pierre : de loin pour viser, de près (la maison) quand elle approche ; revient pour la suivante ; la maison entière pour le décompte */
     _updateCamera(dt) {
       let target = 0;
       const run = this.run;
       if (this.mode === 'play' || this.mode === 'won' || this.mode === 'lost') {
-        if (this.phase === 'slide' || this.phase === 'result' || this.phase === 'end') {
+        if (this.phase === 'slide' || this.phase === 'result') {
           const st = run.sim.active, y = st ? Math.min(st.y, TEE + 1) : TEE;
           target = smooth((y - 1.8) / 5.2);
-          if (this.phase === 'end') target = Math.max(target, 0.75);
-        }
+        } else if (this.phase === 'tally' || this.phase === 'end') target = 0.92;
       }
       this.focus += (target - this.focus) * (1 - Math.exp(-dt * (target > this.focus ? 2.6 : 3.4)));
     }
 
-    /** les personnages : Micheline (s'accroupit, s'élance, se redresse, saute de joie ou baisse la tête) et ses deux brosseurs, qui courent à côté de la pierre */
+    /** les personnages : le lanceur (s'accroupit, s'élance, se redresse, saute de joie ou baisse la tête) et ses deux brosseurs, qui courent à côté de la pierre */
     _updateActors(dt) {
       const th = this.thr, run = this.run, lv = this.lv, ph = this.phase;
       let crouchT = 0.72, yT = THROWER_Y, rate = 4;
       if (ph === 'lunge') { const k = easeOut(this.phaseT / CFG.lunge); crouchT = 0.72 + 0.28 * k; yT = THROWER_Y + 1.2 * k; rate = 14; }
       else if (ph === 'slide') { crouchT = 0.22; yT = 0.95; rate = 1.4; }
-      else if (ph === 'result' || ph === 'end') { crouchT = 0.1; yT = th.y; }
+      else if (ph === 'result' || ph === 'end' || ph === 'tally') { crouchT = 0.1; yT = th.y; }
       if (this.mode === 'ready') crouchT = 0.72;
       th.y += (yT - th.y) * Math.min(1, dt * rate);
       th.crouch += (crouchT - th.crouch) * Math.min(1, dt * 7);
+      th.enter = Math.max(0, th.enter - dt * 2.2);
       const cheerT = this.moodT > 0 ? th.cheerT || 0 : 0, sadT = this.moodT > 0 ? th.sadT || 0 : 0;
       this.moodT = Math.max(0, this.moodT - dt);
       th.cheer += (cheerT - th.cheer) * Math.min(1, dt * 7);
@@ -483,11 +628,12 @@
           tx = st.x + side * 0.96; ty = st.y + 0.05; rt = 16;
           if (st.out || !st.moving) { tx = sw.x; ty = sw.y; rt = 1; }
         } else if (ph === 'lunge') { tx = side * 0.85; ty = 1.3; }
-        else if (ph === 'result' || ph === 'end') {                                    // ils s'écartent : on veut voir la pierre
+        else if (ph === 'tally' || ph === 'end') { tx = side * (G.half + 1.5); ty = sw.y; rt = 3; }                // ils quittent la glace : on veut voir toute la maison
+        else if (ph === 'result') {                                                    // ils s'écartent : on veut voir la pierre
           const ls = run.last && run.last.stone;
           tx = side * (G.half - 0.55); ty = Math.min(sw.y, (ls ? Math.min(ls.y, G.back) : sw.y) - 1.4); rt = 4;
         } else { tx = side * SWEEP_X; ty = SWEEP_WAIT_Y; rt = 4; }
-        tx = clamp(tx, -G.half + 0.25, G.half - 0.25);
+        if (ph !== 'tally' && ph !== 'end') tx = clamp(tx, -G.half + 0.25, G.half - 0.25);
         sw.x += (tx - sw.x) * Math.min(1, dt * rt); sw.y += (ty - sw.y) * Math.min(1, dt * rt);
         const sp = Math.hypot(sw.x - ox, sw.y - oy) / Math.max(dt, 1e-4);
         sw.moving = sp > 0.35;
@@ -530,8 +676,9 @@
         if (t.age >= t.life) this.texts.splice(i, 1);
       }
     }
-    _text(x, y, z, text, color, k, life) {
-      this.texts.push({ x, y, z, text, color: color || '#fff', k: k || 1, age: 0, life: life || 1.4 });
+    /** un mot qui flotte au-dessus de la glace ; dy : de combien d'unités d'écran on le descend sous son point d'ancrage (pour empiler deux textes) */
+    _text(x, y, z, text, color, k, life, dy) {
+      this.texts.push({ x, y, z, text, color: color || '#fff', k: k || 1, age: 0, life: life || 1.4, dy: dy || 0 });
       if (this.texts.length > 6) this.texts.shift();
     }
     _puff(x, y, n, speed) {
@@ -573,12 +720,21 @@
       cam.set(this.pose);
       ctx.save();
       ctx.beginPath(); ctx.rect(K.x, K.y, K.w, K.h); ctx.clip();
-      T.drawSheet(ctx, cam, this.scene, { t: this.t });
-      const ph = this.phase, playing = this.mode === 'play' || this.mode === 'ready';
-      // la ligne de visée
-      if (playing && (ph === 'aim' || ph === 'power')) this._drawAim(ctx);
+      T.drawSheet(ctx, cam, this.scene);
+      const ph = this.phase, playing = this.mode === 'play' || this.mode === 'ready', t = this.t;
+      // la ligne de visée (celle du joueur) ; l'adversaire, lui, montre sa cible : le balai du capitaine posé sur la glace
+      if (playing && this.human && (ph === 'aim' || ph === 'power')) this._drawAim(ctx);
+      if (playing && !this.human && this.plan && (ph === 'aiaim' || ph === 'lunge' || ph === 'slide')) {
+        const pl = this.plan, pulse = 0.5 + 0.5 * Math.sin(t * 7);
+        T.drawRing(ctx, cam, pl.x, pl.y, 0.2 + 0.05 * pulse, '#ffd34d', 3, [6, 5]);
+        T.drawRing(ctx, cam, pl.x, pl.y, 0.06, '#ffd34d', 3);
+      }
+      if (this.tallyRing && ph === 'tally') {                                   // le cercle de la meilleure pierre de l'adversaire : celles qui sont dedans comptent
+        const k = clamp01(this.phaseT / 0.5);
+        T.drawRing(ctx, cam, 0, TEE, this.tallyRing * k, '#ffffff', 3, [8, 6]);
+      }
       // les objets, du plus loin au plus proche
-      const items = [], t = this.t;
+      const items = [];
       for (const s of run.sim.stones) {
         let alpha = 1, lift = 0;
         if (s.out) {
@@ -586,30 +742,45 @@
           if (age > 0.75) continue;
           alpha = 1 - age / 0.75; lift = age * 0.5;
         }
-        const glow = !s.out && s.thrown && this.phase === 'result' && run.last && run.last.stone === s && this.phaseT < RESULT_HOLD;
+        const glow = !s.out && ((ph === 'result' && run.last && run.last.stone === s && this.phaseT < RESULT_HOLD) || (ph === 'tally' && this.tallyIds && this.tallyIds.has(s.id)));
         items.push({ y: s.y, f: () => T.drawStone(ctx, cam, s.x, s.y, s.team, { alpha, lift, glow, t }) });
       }
-      if (playing && (ph === 'aim' || ph === 'power' || ph === 'lunge') && run.left > 0) {
-        const hy = G.rel + (ph === 'lunge' ? 0.3 * easeOut(this.phaseT / CFG.lunge) : 0);
-        items.push({ y: hy, f: () => T.drawStone(ctx, cam, 0, hy, 0, { glow: ph === 'aim', t }) });
+      if (playing && (ph === 'think' || ph === 'aiaim' || ph === 'aim' || ph === 'power' || ph === 'lunge') && run.left > 0 && run.next >= 0) {
+        const hy = G.rel + (ph === 'lunge' ? 0.3 * easeOut(this.phaseT / CFG.lunge) : 0), team = this.turn;
+        items.push({ y: hy, f: () => T.drawStone(ctx, cam, 0, hy, team, { glow: ph === 'aim', t }) });
       }
       const th = this.thr, bt = this.bt;
       items.push({ y: th.y, f: () => {
-        const p = cam.proj(th.x, th.y, 0, this._p || (this._p = {}));
-        T.drawThrower(ctx, p.x, p.y, p.k * 1.22, { crouch: th.crouch, breath: C.lungs(bt, lv), lean: th.lean, cheer: th.cheer, sad: th.sad, t });
+        const p = cam.proj(th.x + th.side * 2.6 * th.enter * th.enter, th.y, 0, this._p || (this._p = {}));
+        T.drawThrower(ctx, p.x, p.y, p.k * 1.22, { crouch: th.crouch, breath: C.lungs(bt, lv), lean: th.lean, cheer: th.cheer, sad: th.sad, t, look: th.look });
+        if (this.mode === 'play' && ph === 'think') T.drawBubble(ctx, p.x + p.k * 0.55, p.y - p.k * 2.1, p.k * 0.5, t);
       } });
-      for (let i = 0; i < 2; i++) {
-        const sw = this.sw[i], side = i ? 1 : -1, st = run.sim.active, tracking = ph === 'slide' && st;
-        items.push({ y: sw.y, f: () => T.drawSweeper(ctx, cam, sw.x, sw.y, { kind: i, side, run: sw.run, scrub: sw.scrub, moving: sw.moving, t, hx: tracking ? st.x + side * 0.2 - sw.x : -side * 0.15, hy: tracking ? st.y + 0.55 - sw.y : 0.5 }) });
+      if (this.mode === 'play' || this.mode === 'ready' || this.mode === 'won' || this.mode === 'lost') {
+        for (let i = 0; i < 2; i++) {
+          const sw = this.sw[i], side = i ? 1 : -1, st = run.sim.active, tracking = ph === 'slide' && st, team = this.turn;
+          items.push({ y: sw.y, f: () => T.drawSweeper(ctx, cam, sw.x, sw.y, { kind: i, team, side, run: sw.run, scrub: sw.scrub, moving: sw.moving, t, hx: tracking ? st.x + side * 0.2 - sw.x : -side * 0.15, hy: tracking ? st.y + 0.55 - sw.y : 0.5 }) });
+        }
       }
       items.sort((a, b) => b.y - a.y).forEach((it) => it.f());
       this._drawFx(ctx);
+      if (this.mode === 'play') this._drawTag(ctx);
       ctx.restore();
+    }
+
+    /** qui lance : une pastille au haut de la piste, de la couleur des pierres de l'équipe */
+    _drawTag(ctx) {
+      const ph = this.phase, tg = this.lay.tag, run = this.run;
+      if (!(ph === 'think' || ph === 'aiaim' || ph === 'aim' || ph === 'power' || ph === 'lunge' || ph === 'slide')) return;
+      const team = this.turn, nm = this.names[team], solo = !this.duo;
+      let text = this.duo ? nm.toUpperCase() : team === 0 ? 'À TOI' : 'AU TOUR DE ' + nm.toUpperCase();
+      if (run.leftOf(team) === 1 && run.hammer === team) text += ' · DERNIÈRE PIERRE';
+      else if (solo && team === 0 && run.leftOf(0) === 1) text += ' · DERNIÈRE PIERRE';
+      T.drawTag(ctx, tg.x, tg.y, text, team, tg.size, tg.maxW);
     }
 
     /** la ligne de visée : des points qui avancent vers la maison ; en phase d'intensité, la pierre fantôme montre où elle s'arrêterait */
     _drawAim(ctx) {
-      const cam = this.cam, lv = this.lv, ph = this.phase, phase = (this.t * 0.9) % 1;
+      const cam = this.cam, lv = this.lv, ph = this.phase, phase = (this.t * 0.9) % 1, team = this.turn;
       if (ph === 'aim') {
         const sway = C.swayAt(this.bt, lv), ang = this.aim + sway;
         T.drawAimLine(ctx, cam, this.aim, lv.curl, 0.6, CFG.sMax, { alpha: 0.3, dot: 0.045, ds: 0.6 });                   // le centre : là où l'on pointe
@@ -619,7 +790,7 @@
         T.drawAimLine(ctx, cam, ang, lv.curl, s, CFG.sMax, { phase, alpha: 0.32, dot: 0.05 });
         T.drawAimLine(ctx, cam, ang, lv.curl, 0.5, s, { phase, dot: 0.075 });
         const l = this._land(ang, s), col = l.kind === 'house' ? '#38d070' : l.kind === 'between' ? '#ffd34d' : '#ff6a55';
-        T.drawStone(ctx, cam, l.x, l.y, 0, { alpha: 0.5, shadow: false });
+        T.drawStone(ctx, cam, l.x, l.y, team, { alpha: 0.5, shadow: false });
         T.drawRing(ctx, cam, l.x, l.y, G.sr * 1.45, col, 3.5, [7, 5]);
       }
     }
@@ -642,25 +813,25 @@
         cam.proj(t.x, t.y, t.z + k * 0.5, p);
         const fs = T.fitText(ctx, t.text, unit * 1.15 * t.k * pop, K.w * 0.92), hw = ctx.measureText(t.text).width / 2 + 6;
         ctx.globalAlpha = Math.max(0, al);
-        T.text(ctx, t.text, clamp(p.x, K.x + hw, K.x + K.w - hw), clamp(p.y, K.y + unit, K.y + K.h - unit), fs, t.color, 'center');
+        T.text(ctx, t.text, clamp(p.x, K.x + hw, K.x + K.w - hw), clamp(p.y, K.y + unit, K.y + K.h - unit * (1 + t.dy)) + t.dy * unit, fs, t.color, 'center');
         ctx.globalAlpha = 1;
       }
     }
 
-    /** les cadrans : souffle, intensité, endurance, pierres lancées, aide des touches */
+    /** les cadrans : souffle, intensité, endurance, tableau des manches, aide des touches */
     _drawWidgets(ctx) {
       const lay = this.lay, lv = this.lv, run = this.run, ph = this.phase, c = lay.c, sim = run.sim;
-      const playing = this.mode === 'play';
-      const aimOn = playing && ph === 'aim', powerOn = playing && ph === 'power', slideOn = playing && ph === 'slide';
+      const playing = this.mode === 'play', mine = this.human;
+      const aimOn = playing && mine && ph === 'aim', powerOn = playing && mine && ph === 'power', slideOn = playing && ph === 'slide';
       // le souffle
       const B = lay.balloon, amp = lv.sway * DEG;
       T.drawBreath(ctx, B.cx, B.cy, B.R, { lungs: C.lungs(this.bt, lv), sway: C.swayAt(this.bt, lv), amp, inhale: C.breathU(this.bt, lv) < 0.5, active: aimOn });
       // l'intensité
-      const g = lay.gauge;
-      T.drawGauge(ctx, g.x, g.y, g.w, g.h, g.vertical, { g: powerOn || ph === 'lunge' || ph === 'slide' ? this.gnow : 0, zones: powerOn || ph === 'lunge' || ph === 'slide' ? this.zones : null, mark: this.mark, active: powerOn });
+      const g = lay.gauge, shown = playing && (powerOn || ph === 'lunge' || ph === 'slide');
+      T.drawGauge(ctx, g.x, g.y, g.w, g.h, g.vertical, { g: shown ? this.gnow : 0, zones: shown && mine ? this.zones : null, mark: mine ? this.mark : null, active: powerOn });
       // l'endurance des brosseurs
       const S = lay.stam;
-      T.drawStamina(ctx, S.x, S.y, S.w, S.h, { v: sim.stamina, l: slideOn ? sim.bl : 0, r: slideOn ? sim.br : 0, active: slideOn });
+      T.drawStamina(ctx, S.x, S.y, S.w, S.h, { v: sim.stamina, l: slideOn ? sim.bl : 0, r: slideOn ? sim.br : 0, active: slideOn && mine });
       if (lay.mode === 'wide') {
         T.text(ctx, 'BROSSAGE', S.label.x, S.label.y, T.fitText(ctx, 'BROSSAGE', c * 0.72, lay.right.w * 0.8), '#2457b3', 'center', true);
         if (lay.tip) this._drawTip(ctx);
@@ -673,17 +844,32 @@
     _hintItems() {
       const touch = document.body.classList.contains('touch') && !document.body.classList.contains('kb');
       const ok = (label) => '[' + (touch ? label : 'OK') + ']';
-      if (this.phase === 'aim') return ['<', '>', 'viser', ok('Fixer')];
-      if (this.phase === 'power') return [ok('Lancer'), 'v', 'revenir'];
-      if (this.phase === 'slide') return ['<', '>', 'guider', '^', 'pousser'];
+      const ph = this.phase;
+      if (this.human) {
+        if (ph === 'aim') return ['<', '>', 'viser', ok('Fixer')];
+        if (ph === 'power') return [ok('Lancer'), 'v', 'revenir'];
+        if (ph === 'slide') return ['<', '>', 'guider', '^', 'pousser'];
+        return null;
+      }
+      if (ph === 'think') return [this.names[1] + ' réfléchit…'];
+      if (ph === 'slide') return touch ? ['Tiens', ok('Accélérer')] : [ok('OK'), 'tenu : accélérer'];
       return null;
     }
     /** les conseils du cadran de gauche : du plus long au plus court, on prend le premier qui tient */
     _tipTexts() {
-      if (this.phase === 'aim') return ['Pointe vers la maison. La ligne suit ton souffle : fixe-la quand l’aiguille est au vert !', 'Fixe la visée quand l’aiguille est au vert !'];
-      if (this.phase === 'power') return ['Arrête la jauge dans le vert : plus il est foncé, plus ça rapporte.', 'Arrête la jauge dans le vert !'];
-      if (this.phase === 'lunge' || this.phase === 'slide') return ['Brosse devant la pierre : ← à gauche, → à droite, ↑ pour l’allonger. Attention à l’endurance !', 'Brosse : ← → pour guider, ↑ pour pousser !'];
-      if (this.phase === 'result' && this.verdict) return [this.verdict.sub || this.verdict.title];
+      const ph = this.phase;
+      if (this.mode !== 'play') return [];
+      if (ph === 'tally') return ['Seule l’équipe la plus proche du bouton marque : un point par pierre mieux placée que la meilleure de l’autre.', 'La plus proche du bouton marque.'];
+      if (this.human) {
+        if (ph === 'aim') return ['Pointe vers la maison. La ligne suit ton souffle : fixe-la quand l’aiguille est au vert !', 'Fixe la visée quand l’aiguille est au vert !'];
+        if (ph === 'power') return ['Arrête la jauge dans le vert : plus il est foncé, plus la pierre est près du bouton.', 'Arrête la jauge dans le vert !'];
+        if (ph === 'lunge' || ph === 'slide') return ['Brosse devant la pierre : ← à gauche, → à droite, ↑ pour l’allonger. Attention à l’endurance !', 'Brosse : ← → pour guider, ↑ pour pousser !'];
+        if (ph === 'result' && this.verdict) return [this.verdict.sub || this.verdict.title];
+        return [];
+      }
+      if (ph === 'think' || ph === 'aiaim') return [this.names[1] + ' choisit son tir : le rond jaune sur la glace, c’est là qu’il vise.', this.names[1] + ' réfléchit…'];
+      if (ph === 'lunge' || ph === 'slide') return ['Tu ne peux pas brosser sa pierre. Tiens OK pour accélérer.', 'OK tenu : accélérer.'];
+      if (ph === 'result' && this.verdict) return [this.verdict.sub || this.verdict.title];
       return [];
     }
     _drawTip(ctx) {
@@ -693,21 +879,36 @@
       if (!lines) return;
       lines.slice(0, tip.lines).forEach((ln, i) => T.text(ctx, ln, tip.x + tip.w / 2, tip.y + i * tip.size * 1.2, tip.size, '#2b3f78', 'center', true));
     }
-    /** les pierres lancées : une pastille par pierre, avec les points qu'elle a rapportés */
+    /** le tableau des manches : les points de chaque équipe à chaque manche, et le total */
     _drawBoard(ctx) {
-      const b = this.lay.board, run = this.run, hist = run.history, c = this.lay.c, n = this.lv.stones;
-      T.text(ctx, 'TES PIERRES', this.lay.left.x + this.lay.left.w / 2, b.y - c * 0.62, T.fitText(ctx, 'TES PIERRES', c * 0.66, this.lay.left.w * 0.85), '#2457b3', 'center', true);
-      for (let i = 0; i < n; i++) {
-        const col = i % b.per, row = (i / b.per) | 0, x = b.x + (col + 0.5) * b.cell, y = b.y + (row + 0.5) * b.cell, r = b.cell * 0.4;
-        const h = hist[i];
-        D.circle(ctx, x, y, r);
-        ctx.fillStyle = h ? (h.out ? '#d9dde8' : h.pts >= 6 ? '#ffe27a' : h.pts > 0 ? '#bfe3ff' : '#eef1f7') : '#ffffff'; ctx.fill();
-        ctx.lineWidth = Math.max(1.5, r * 0.14); ctx.strokeStyle = INK; ctx.setLineDash(h ? [] : [r * 0.3, r * 0.3]); ctx.stroke(); ctx.setLineDash([]);
-        if (h && h.out) {                                                     // une croix dessinée (pas un caractère : toutes les polices n'en ont pas)
-          const k = r * 0.42;
-          ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, r * 0.26); ctx.strokeStyle = '#c0392b';
-          ctx.beginPath(); ctx.moveTo(x - k, y - k); ctx.lineTo(x + k, y + k); ctx.moveTo(x + k, y - k); ctx.lineTo(x - k, y + k); ctx.stroke();
-        } else if (h) T.text(ctx, String(h.pts), x, y + r * 0.05, r * (h.pts > 9 ? 0.95 : 1.15), '#14295a', 'center', true);
+      const b = this.lay.board, run = this.run, lv = this.lv, c = this.lay.c, rh = b.rowH, card = run.card;
+      const cols = Math.max(lv.ends, run.end), lw = rh * 1.05, tw = rh * 1.3;
+      const cw = Math.min(rh * 1.05, (b.w - lw - tw) / cols), total = lw + cols * cw + tw, x0 = b.x + (b.w - total) / 2, y0 = b.y;
+      T.text(ctx, 'SCORE', this.lay.left.x + this.lay.left.w / 2, y0 - rh * 0.5 - c * 0.2, T.fitText(ctx, 'SCORE', c * 0.66, this.lay.left.w * 0.85), '#2457b3', 'center', true);
+      const cell = (x, y, w, fill, dash) => {
+        D.roundRect(ctx, x + 1.5, y + 1.5, w - 3, rh - 3, rh * 0.2); ctx.fillStyle = fill; ctx.fill();
+        ctx.lineWidth = Math.max(1.4, rh * 0.06); ctx.strokeStyle = INK; ctx.setLineDash(dash ? [rh * 0.15, rh * 0.15] : []); ctx.stroke(); ctx.setLineDash([]);
+      };
+      const fs = rh * 0.52, cur = run.over ? -1 : run.end - 1;
+      for (let e = 0; e < cols; e++) {                                                    // l'en-tête : le numéro de chaque manche
+        const x = x0 + lw + e * cw, extra = e >= lv.ends;
+        cell(x, y0, cw, e === cur ? '#ffe27a' : '#eaf0fb', false);
+        T.text(ctx, extra ? '+' : String(e + 1), x + cw / 2, y0 + rh * 0.54, fs * 0.9, '#14295a', 'center', true);
+      }
+      cell(x0 + lw + cols * cw, y0, tw, '#14295a', false);
+      T.text(ctx, 'TOT', x0 + lw + cols * cw + tw / 2, y0 + rh * 0.54, fs * 0.78, '#fffdf6', 'center', true);
+      for (let tm = 0; tm < 2; tm++) {
+        const y = y0 + rh * (tm + 1), col = T.TEAM[tm];
+        D.circle(ctx, x0 + lw / 2, y + rh / 2, rh * 0.34); ctx.fillStyle = col.cap; ctx.fill(); ctx.lineWidth = Math.max(1.4, rh * 0.07); ctx.strokeStyle = INK; ctx.stroke();
+        D.circle(ctx, x0 + lw / 2, y + rh / 2, rh * 0.14); ctx.fillStyle = col.light; ctx.fill();
+        for (let e = 0; e < cols; e++) {
+          const x = x0 + lw + e * cw, v = card[tm][e];
+          if (v == null) { cell(x, y, cw, '#ffffff', true); continue; }
+          cell(x, y, cw, v > 0 ? '#ffe27a' : '#f4f6fb', false);
+          T.text(ctx, String(v), x + cw / 2, y + rh * 0.54, fs, v > 0 ? '#14295a' : '#8a96b4', 'center', true);
+        }
+        cell(x0 + lw + cols * cw, y, tw, '#fffdf6', false);
+        T.text(ctx, String(run.score[tm]), x0 + lw + cols * cw + tw / 2, y + rh * 0.54, fs * 1.15, '#14295a', 'center', true);
       }
     }
 
@@ -715,10 +916,12 @@
     snapshot() {
       const run = this.run, st = run && run.sim.active;
       return {
-        mode: this.mode, phase: this.phase, round: this.round, score: run ? run.score : 0, left: run ? run.left : 0, thrown: run ? run.thrown : 0,
+        mode: this.mode, phase: this.phase, round: this.round, duo: this.duo, turn: this.turn, human: this.human, thinking: !!(this.thinker && !this.thinker.done),
+        score: run ? run.score.slice() : [0, 0], end: run ? run.end : 0, ends: this.lv ? this.lv.ends : 0, left: run ? run.left : 0, thrown: run ? run.thrown : 0, hammer: run ? run.hammer : 0,
+        order: run ? run.order.slice() : [], card: run ? [run.card[0].slice(), run.card[1].slice()] : [[], []], over: run ? run.over : false, winner: run ? run.winner : -1,
         aim: this.aim, locked: this.locked, reach: this.reach, gauge: this.gnow, focus: this.focus, layout: this.lay ? this.lay.mode : '', sliding: run ? run.sliding : false,
-        stone: st ? { x: st.x, y: st.y, out: st.out, moving: st.moving } : null, stamina: run ? run.sim.stamina : 1, target: this.lv ? this.lv.target : 0,
-        stones: run ? run.sim.stones.map((s) => ({ id: s.id, team: s.team, x: +s.x.toFixed(3), y: +s.y.toFixed(3), out: s.out })) : [], reached: this.reached,
+        stone: st ? { x: st.x, y: st.y, out: st.out, moving: st.moving } : null, stamina: run ? run.sim.stamina : 1, fast: this.fast,
+        stones: run ? run.sim.stones.map((s) => ({ id: s.id, team: s.team, x: +s.x.toFixed(3), y: +s.y.toFixed(3), out: s.out })) : [],
       };
     }
   }
