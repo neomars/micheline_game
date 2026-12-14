@@ -217,20 +217,6 @@
         ctx.fillStyle = th.top; ctx.fill(); ink(ctx, lwid);
       }
     }
-    // les chiffres de la maison, posés à plat sur la glace
-    if (o.numbers !== false) {
-      const sizeM = 0.34;
-      ctx.save();
-      for (let i = 1; i < RINGS.length; i++) {
-        const mid = (RINGS[i].r + RINGS[i - 1].r) / 2, p = cam.proj(mid, TEE, 0, tmpA), q = cam.proj(mid, TEE + 0.3, 0, tmpB);
-        const sz = sizeM * p.k, ratio = Math.max(0.1, Math.abs(q.y - p.y) / (0.3 * p.k));
-        if (sz < 7) continue;
-        ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1, ratio);
-        T.text(ctx, String(RINGS[i].pts), 0, 0, sz, i === 1 ? '#ffffff' : '#2457b3', 'center', true);
-        ctx.restore();
-      }
-      ctx.restore();
-    }
   };
 
   /* ======================================================================
@@ -307,11 +293,88 @@
   /* ======================================================================
      Les personnages (vus de dos)
      ====================================================================== */
-  /** Micheline de dos, au fil de son geste. (x, y) = ses pieds à l'écran, sc = pixels par mètre à cet endroit ;
-      o = { crouch 0..1, breath 0..1 (poumons), lean (rad), cheer 0..1, sad 0..1, t, alpha } */
+  /** les trois rivaux, vus de dos : leur taille (1 = Micheline sans sa coiffe), la couleur du manteau, des manches, de la garniture, des cheveux et des bottes */
+  const RIVAL_LOOK = {
+    yannig: { s: 0.88, coat: ['#ffd23a', '#d9a300'], sleeve: '#f2bd18', trim: '#ffffff', hair: '#7a4a2a', boots: '#d9382c', pants: '#1f3a73' },
+    surcouf: { s: 1.04, coat: ['#2d3f82', '#16204a'], sleeve: '#1d2a5c', trim: '#ffc928', hair: '#2a1a12', boots: '#241a14', pants: '#23232e' },
+    merlin: { s: 1.0, coat: ['#8e58dc', '#4e2b94'], sleeve: '#7343c2', trim: '#ffe27a', hair: '#f4f4fa', boots: '#3a2a1c', pants: '#3d2275' },
+  };
+  /** le haut du corps d'un rival, dans le repère du haut du corps de Micheline (0 = les hanches, les épaules vers −95, la tête vers −140) */
+  function drawRivalBody(ctx, id, cheer, sad, lean, t) {
+    const L = RIVAL_LOOK[id];
+    const arm = (sx, hx, hy) => {
+      ctx.beginPath(); ctx.moveTo(sx * 52, -90); ctx.lineTo(hx, hy);
+      ctx.lineWidth = 25 * D.boost; ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.stroke();
+      ctx.lineWidth = 18; ctx.strokeStyle = L.sleeve; ctx.stroke();
+      D.circle(ctx, hx, hy, 9.5); D.fillStroke(ctx, '#f6c79c', 4);
+    };
+    // les cheveux longs de Merlin et la queue de Surcouf passent derrière le manteau
+    if (id === 'merlin') {
+      ctx.beginPath(); ctx.moveTo(-42, -150); ctx.quadraticCurveTo(-62, -100, -50, -52); ctx.quadraticCurveTo(-26, -40, 0, -46); ctx.quadraticCurveTo(26, -40, 50, -52); ctx.quadraticCurveTo(62, -100, 42, -150); ctx.closePath();
+      D.fillStroke(ctx, D.lin(ctx, 0, -150, 0, -44, [[0, '#ffffff'], [1, '#cfd3e6']]), 5.5);
+    }
+    // le manteau
+    ctx.beginPath(); ctx.moveTo(-66, 0); ctx.quadraticCurveTo(-70, -64, -50, -104); ctx.lineTo(50, -104); ctx.quadraticCurveTo(70, -64, 66, 0); ctx.closePath();
+    D.fillStroke(ctx, D.lin(ctx, -66, 0, 66, 0, [[0, L.coat[1]], [0.5, L.coat[0]], [1, L.coat[1]]]), 6.5);
+    if (id === 'yannig') {                                              // ciré jaune : bande réfléchissante et boutons
+      ctx.beginPath(); ctx.moveTo(-67, -22); ctx.quadraticCurveTo(0, -14, 67, -22); D.stroke(ctx, 9, '#ffffff');
+      ctx.beginPath(); ctx.moveTo(-67, -22); ctx.quadraticCurveTo(0, -14, 67, -22); D.stroke(ctx, 3, '#bcd7ff');
+      ctx.beginPath(); ctx.moveTo(0, -100); ctx.lineTo(0, -6); D.stroke(ctx, 3.5, '#b88200');
+      ctx.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) { D.circle(ctx, 0, -78 + i * 24, 3.6); ctx.fill(); }
+    } else if (id === 'surcouf') {                                      // grand manteau bleu nuit, ceinture rouge, boutons dorés, galon doré
+      ctx.beginPath(); ctx.moveTo(0, -102); ctx.lineTo(0, -4); D.stroke(ctx, 3, L.trim);
+      ctx.fillStyle = L.trim; for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) { D.circle(ctx, sx * 13, -88 + i * 20, 3.4); ctx.fill(); }
+      ctx.beginPath(); ctx.moveTo(-64, -34); ctx.quadraticCurveTo(0, -24, 64, -34); ctx.lineTo(64, -16); ctx.quadraticCurveTo(0, -6, -64, -16); ctx.closePath();
+      D.fillStroke(ctx, '#d3392b', 4.5);
+      ctx.beginPath(); ctx.moveTo(-66, -2); ctx.quadraticCurveTo(0, 6, 66, -2); D.stroke(ctx, 5, L.trim);
+      ctx.beginPath(); ctx.moveTo(-50, -104); ctx.lineTo(-50, -80); ctx.moveTo(50, -104); ctx.lineTo(50, -80); D.stroke(ctx, 4, L.trim);
+    } else {                                                            // la robe de Merlin : étoiles d'or, bord doré, ceinture
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(-66, 0); ctx.quadraticCurveTo(-70, -64, -50, -104); ctx.lineTo(50, -104); ctx.quadraticCurveTo(70, -64, 66, 0); ctx.closePath(); ctx.clip();
+      [[-38, -72, 9], [30, -88, 8], [-12, -52, 7], [44, -44, 9], [-46, -22, 8], [10, -18, 10], [-20, -92, 6]].forEach((q, i) => { D.star(ctx, q[0], q[1], q[2], q[2] * 0.45, 5, i); ctx.fillStyle = L.trim; ctx.fill(); });
+      ctx.restore();
+      ctx.beginPath(); ctx.moveTo(-66, -2); ctx.quadraticCurveTo(0, 6, 66, -2); D.stroke(ctx, 6, L.trim);
+      ctx.beginPath(); ctx.moveTo(-62, -40); ctx.quadraticCurveTo(0, -32, 62, -40); D.stroke(ctx, 7, '#e7c24a');
+    }
+    // le col, puis les bras : la main gauche sur le balai, la droite le long du corps (levés quand il gagne)
+    D.ellipse(ctx, 0, -104, 36, 11); D.fillStroke(ctx, id === 'surcouf' ? '#ffffff' : id === 'merlin' ? '#e7c24a' : L.coat[0], 5);
+    arm(-1, -73 + cheer * -14, -26 - cheer * 118);
+    arm(1, 58 + cheer * 22, -24 - cheer * 112);
+    // la tête, de dos, et ce qu'elle porte
+    for (const sx of [-1, 1]) { D.circle(ctx, sx * 40, -134, 6.5); D.fillStroke(ctx, '#f3c19a', 3.5); }
+    if (id === 'surcouf') {                                             // la queue de cheval, nouée d'un ruban rouge
+      ctx.beginPath(); ctx.moveTo(-9, -124); ctx.quadraticCurveTo(-24 - lean * -40, -92, -8, -62); ctx.quadraticCurveTo(10, -88, 9, -124); ctx.closePath(); D.fillStroke(ctx, L.hair, 4.5);
+      D.ellipse(ctx, 0, -122, 14, 7); D.fillStroke(ctx, '#d3392b', 3.5);
+    }
+    D.circle(ctx, 0, -140, 41); D.fillStroke(ctx, L.hair, 6);
+    if (id === 'yannig') {                                              // le suroît : un dôme, un large bord, et la visière qui protège la nuque
+      ctx.beginPath(); ctx.moveTo(-46, -148); ctx.quadraticCurveTo(-54, -122, -46, -106); ctx.quadraticCurveTo(0, -94, 46, -106); ctx.quadraticCurveTo(54, -122, 46, -148); ctx.closePath();
+      D.fillStroke(ctx, '#f2bd18', 5.5);
+      ctx.beginPath(); ctx.moveTo(-44, -150); ctx.quadraticCurveTo(-46, -200, 0, -202); ctx.quadraticCurveTo(46, -200, 44, -150); ctx.closePath();
+      D.fillStroke(ctx, D.lin(ctx, -44, 0, 44, 0, [[0, '#f2bd18'], [0.5, '#ffe066'], [1, '#f2bd18']]), 5.5);
+      D.ellipse(ctx, 0, -150, 58, 12); D.fillStroke(ctx, '#ffd23a', 5.5);
+      ctx.beginPath(); ctx.moveTo(-30, -172); ctx.quadraticCurveTo(0, -162, 30, -172); D.stroke(ctx, 3.5, 'rgba(255,255,255,.7)');
+    } else if (id === 'surcouf') {                                      // le tricorne : noir, galonné d'or, avec une plume rouge
+      ctx.beginPath(); ctx.moveTo(-74, -160); ctx.quadraticCurveTo(-52, -216, 0, -200); ctx.quadraticCurveTo(52, -216, 74, -160); ctx.quadraticCurveTo(0, -136, -74, -160); ctx.closePath();
+      D.fillStroke(ctx, D.lin(ctx, 0, -210, 0, -140, [[0, '#2a2e3d'], [1, '#101219']]), 6);
+      ctx.beginPath(); ctx.moveTo(-72, -158); ctx.quadraticCurveTo(0, -134, 72, -158); D.stroke(ctx, 5, L.trim);
+      ctx.beginPath(); ctx.moveTo(34, -192); ctx.quadraticCurveTo(80 + Math.sin(t * 3) * 3, -240, 62, -262); ctx.quadraticCurveTo(52, -232, 22, -196); ctx.closePath(); D.fillStroke(ctx, '#e23b2e', 4.5);
+      D.circle(ctx, 0, -180, 7); D.fillStroke(ctx, L.trim, 3.5);
+    } else {                                                            // le chapeau pointu de Merlin, étoilé, un peu penché
+      ctx.beginPath(); ctx.moveTo(-54, -154); ctx.quadraticCurveTo(-30, -176, -14, -236); ctx.quadraticCurveTo(0, -298, 42, -322 + Math.sin(t * 2) * 3); ctx.quadraticCurveTo(28, -270, 36, -232); ctx.quadraticCurveTo(46, -182, 54, -154); ctx.closePath();
+      D.fillStroke(ctx, D.lin(ctx, -54, 0, 54, 0, [[0, '#6a3fb0'], [0.5, '#8e58dc'], [1, '#5a3399']]), 6);
+      D.ellipse(ctx, 0, -152, 70, 14); D.fillStroke(ctx, '#6a3fb0', 6);
+      ctx.beginPath(); ctx.moveTo(-50, -164); ctx.quadraticCurveTo(0, -150, 52, -164); D.stroke(ctx, 6, L.trim);
+      [[-6, -212, 10], [22, -250, 8], [-18, -182, 7], [30, -198, 7]].forEach((q, i) => { D.star(ctx, q[0], q[1], q[2], q[2] * 0.45, 5, i * 0.7); ctx.fillStyle = L.trim; ctx.fill(); });
+    }
+  }
+
+  /** Micheline de dos, au fil de son geste (ou l'un des rivaux : o.look = 'yannig', 'surcouf', 'merlin'). (x, y) = ses pieds à l'écran, sc = pixels par mètre à cet endroit ;
+      o = { crouch 0..1, breath 0..1 (poumons), lean (rad), cheer 0..1, sad 0..1, t, alpha, look } */
   T.drawThrower = function (ctx, x, y, sc, o) {
     o = o || {};
-    const u = sc * 1.62 / 335, crouch = o.crouch || 0, L = o.breath == null ? 0.5 : o.breath, lean = o.lean || 0, cheer = o.cheer || 0, sad = o.sad || 0, t = o.t || 0;
+    const rv = RIVAL_LOOK[o.look] || null;
+    const u = sc * 1.62 / 335 * (rv ? rv.s : 1), crouch = o.crouch || 0, L = o.breath == null ? 0.5 : o.breath, lean = o.lean || 0, cheer = o.cheer || 0, sad = o.sad || 0, t = o.t || 0;
     if (u * 335 < 6) return;
     ctx.save();
     if (o.alpha != null) ctx.globalAlpha = o.alpha;
@@ -321,8 +384,8 @@
     ctx.fillStyle = 'rgba(14,34,80,.26)'; ctx.beginPath(); ctx.ellipse(0, 2, 70, 15, 0, 0, TAU); ctx.fill();
     // les jambes et les bottes (cachées par la robe quand elle s'accroupit)
     for (const sx of [-1, 1]) {
-      D.roundRect(ctx, sx * 24 - 11, -42, 22, 40, 8); D.fillStroke(ctx, '#1a2b5c', 5);
-      D.roundRect(ctx, sx * 24 - 15, -12, 30, 16, 8); D.fillStroke(ctx, sx < 0 ? '#e9eef8' : '#2a2f3d', 5);
+      D.roundRect(ctx, sx * 24 - 11, -42, 22, 40, 8); D.fillStroke(ctx, rv ? rv.pants : '#1a2b5c', 5);
+      D.roundRect(ctx, sx * 24 - 15, -12, 30, 16, 8); D.fillStroke(ctx, rv ? rv.boots : sx < 0 ? '#e9eef8' : '#2a2f3d', 5);
     }
     // le haut du corps : pivote autour des hanches, gonfle avec le souffle
     ctx.translate(0, -36 + crouch * 30 + sad * 6);
@@ -338,6 +401,7 @@
     ctx.beginPath(); ctx.moveTo(-96, 36 + (cheer ? -80 * cheer : 0)); ctx.lineTo(-52, 36 + (cheer ? -80 * cheer : 0)); ctx.lineTo(-56, 50 + (cheer ? -80 * cheer : 0)); ctx.lineTo(-92, 50 + (cheer ? -80 * cheer : 0)); ctx.closePath();
     D.fillStroke(ctx, '#ffc928', 4);
     ctx.restore();
+    if (rv) { drawRivalBody(ctx, o.look, cheer, sad, lean, t); ctx.restore(); return; }
     // la robe, le gilet rouge dans le dos, les cordons du tablier
     ctx.beginPath(); ctx.moveTo(-84, 0); ctx.quadraticCurveTo(-82, -46, -44, -58); ctx.lineTo(44, -58); ctx.quadraticCurveTo(82, -46, 84, 0); ctx.closePath();
     D.fillStroke(ctx, D.lin(ctx, -84, 0, 84, 0, [[0, '#14295a'], [0.5, '#2457b3'], [1, '#14295a']]), 6.5);
@@ -382,10 +446,11 @@
     ctx.restore();
   };
 
-  /** un brosseur (kind 0 : bonnet rouge et marinière ; kind 1 : ciré jaune) ; (x, y) = position dans le monde, run = phase de la course (0..1), scrub 0..1 = énergie du brossage.
+  /** un brosseur (kind 0 : bonnet et marinière ; kind 1 : ciré) aux couleurs de son équipe (o.team : 0 rouge, 1 jaune ; sans équipe : kind 0 rouge, kind 1 jaune) ; (x, y) = position dans le monde, run = phase de la course (0..1), scrub 0..1 = énergie du brossage.
       La brosse est posée sur la glace, devant lui : on la dessine d'après le monde, pas d'après le personnage. */
   T.drawSweeper = function (ctx, cam, x, y, o) {
     const kind = o.kind || 0, run = o.run || 0, scrub = o.scrub || 0, t = o.t || 0, side = o.side || 1;
+    const team = o.team == null ? (kind ? 1 : 0) : o.team, pal = team ? { cap: '#ffc928', slick: '#ffd23a' } : { cap: '#e23b2e', slick: '#ee5a48' };
     const foot = cam.proj(x, y, 0, tmpA), sc = foot.k, fx = foot.x, fy = foot.y;
     if (sc < 7) return;
     const u = sc;                                           // 1 mètre = u pixels
@@ -411,7 +476,7 @@
       ctx.fillStyle = '#243f86'; for (let i = 0; i < 6; i++) ctx.fillRect(-u * 0.25, -u * 0.62 + i * u * 0.12, u * 0.5, u * 0.06);
       ctx.restore(); D.roundRect(ctx, -u * 0.24, -u * 0.62, u * 0.48, u * 0.66, u * 0.14); ink(ctx, Math.max(1.4, u * 0.035));
     } else {
-      D.fillStroke(ctx, '#ffd23a', Math.max(1.4, u * 0.035));
+      D.fillStroke(ctx, pal.slick, Math.max(1.4, u * 0.035));
       ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-u * 0.12, -u * 0.58, u * 0.05, u * 0.5);
     }
     // la tête
@@ -420,11 +485,11 @@
     D.circle(ctx, -u * 0.2, hy + u * 0.02, u * 0.05); D.fillStroke(ctx, '#f3c19a', Math.max(1.2, u * 0.03));
     D.circle(ctx, 0, hy, u * 0.2); D.fillStroke(ctx, kind === 0 ? '#6b4328' : '#e6b04f', Math.max(1.4, u * 0.035));  // les cheveux, vus de dos
     if (kind === 0) {                                       // bonnet rouge à pompon
-      ctx.beginPath(); ctx.arc(0, hy - u * 0.02, u * 0.215, Math.PI, TAU); ctx.closePath(); D.fillStroke(ctx, '#e23b2e', Math.max(1.4, u * 0.035));
-      D.circle(ctx, u * 0.02, hy - u * 0.25, u * 0.06); D.fillStroke(ctx, '#e23b2e', Math.max(1.2, u * 0.03));
-    } else {                                                // chapeau de pluie jaune
-      ctx.beginPath(); ctx.ellipse(0, hy - u * 0.05, u * 0.3, u * 0.1, 0, 0, TAU); D.fillStroke(ctx, '#ffd23a', Math.max(1.4, u * 0.035));
-      ctx.beginPath(); ctx.arc(0, hy - u * 0.06, u * 0.19, Math.PI, TAU); ctx.closePath(); D.fillStroke(ctx, '#ffd23a', Math.max(1.4, u * 0.035));
+      ctx.beginPath(); ctx.arc(0, hy - u * 0.02, u * 0.215, Math.PI, TAU); ctx.closePath(); D.fillStroke(ctx, pal.cap, Math.max(1.4, u * 0.035));
+      D.circle(ctx, u * 0.02, hy - u * 0.25, u * 0.06); D.fillStroke(ctx, pal.cap, Math.max(1.2, u * 0.03));
+    } else {                                                // chapeau de pluie
+      ctx.beginPath(); ctx.ellipse(0, hy - u * 0.05, u * 0.3, u * 0.1, 0, 0, TAU); D.fillStroke(ctx, pal.slick, Math.max(1.4, u * 0.035));
+      ctx.beginPath(); ctx.arc(0, hy - u * 0.06, u * 0.19, Math.PI, TAU); ctx.closePath(); D.fillStroke(ctx, pal.slick, Math.max(1.4, u * 0.035));
     }
     ctx.restore();
     // la brosse : le manche part des mains vers la tête de brosse posée sur la glace, devant ; elle frotte d'un côté à l'autre quand on brosse
@@ -582,16 +647,51 @@
   /* ======================================================================
      Petits dessins pour l'interface : une pierre du HUD, les icônes de « Comment jouer ? »
      ====================================================================== */
-  /** une pierre de curling pour le HUD (w × h px) ; spent : déjà lancée, elle s'estompe */
-  T.drawStoneIcon = function (ctx, w, h, spent) {
+  /** une pierre de curling pour le HUD (w × h px) ; spent : déjà lancée, elle s'estompe ; team : 0 rouge, 1 jaune */
+  T.drawStoneIcon = function (ctx, w, h, spent, team) {
     const cam = T.iconCam || (T.iconCam = new Cam());
     cam.set(T.fitPose({ x: 0, y: 0, w, h }, { pitch: 50 * DEG, d: 2.2, yf: 0, fitW: 0.5, yA: -0.05, yB: 0.05, rA: 0.88, rB: 0.2 }));
     ctx.save();
     if (spent) ctx.globalAlpha = 0.3;
-    T.drawStone(ctx, cam, 0, 0, 0, { shadow: !spent });
+    T.drawStone(ctx, cam, 0, 0, team || 0, { shadow: !spent });
     ctx.restore();
   };
-  /** les icônes de l'aide : 'aim' (viser), 'breath' (le souffle), 'power' (l'intensité), 'brush' (brosser), 'house' (les points), 'hats' (les coiffes) */
+
+  /** une pastille posée sur la piste : qui lance, aux couleurs de l'équipe (team 0 rouge, 1 jaune) */
+  T.drawTag = function (ctx, cx, cy, text, team, size, maxW) {
+    const col = T.TEAM[team] || T.TEAM[0];
+    let sz = size;
+    ctx.font = Math.round(sz) + 'px ' + FONT;
+    let tw = ctx.measureText(text).width, w = tw + sz * 3.1;
+    if (w > maxW) { sz *= maxW / w; ctx.font = Math.round(sz) + 'px ' + FONT; tw = ctx.measureText(text).width; w = tw + sz * 3.1; }
+    const h = sz * 1.75;
+    D.roundRect(ctx, cx - w / 2, cy - h / 2 + h * 0.08, w, h, h / 2); ctx.fillStyle = INK; ctx.fill();
+    D.roundRect(ctx, cx - w / 2, cy - h / 2, w, h, h / 2); ctx.fillStyle = col.cap; ctx.fill(); ink(ctx, Math.max(1.5, sz * 0.1));
+    const dx = cx - w / 2 + sz * 0.95;
+    D.circle(ctx, dx, cy, sz * 0.5); ctx.fillStyle = '#e9eef6'; ctx.fill(); ink(ctx, Math.max(1.3, sz * 0.09));
+    D.circle(ctx, dx, cy, sz * 0.27); ctx.fillStyle = col.light; ctx.fill();
+    T.text(ctx, text, cx + sz * 0.6, cy + sz * 0.05, sz, team ? '#3b2a00' : '#ffffff', 'center', true);
+  };
+
+  /** une bulle de réflexion au-dessus du lanceur : trois points qui sautent ; (x, y) = la pointe de la bulle, size = sa largeur */
+  T.drawBubble = function (ctx, x, y, size, t) {
+    const w = size * 2.1, h = size * 1.15;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(-w * 0.1, -h * 0.35);
+    D.roundRect(ctx, -w * 0.5, -h * 1.35, w, h, h * 0.5);
+    ctx.fillStyle = '#fffdf6'; ctx.fill(); ink(ctx, Math.max(1.5, size * 0.09));
+    ctx.beginPath(); ctx.moveTo(-w * 0.28, -h * 0.36); ctx.lineTo(-w * 0.05, 0); ctx.lineTo(-w * 0.04, -h * 0.36); ctx.closePath();
+    ctx.fillStyle = '#fffdf6'; ctx.fill(); ink(ctx, Math.max(1.5, size * 0.09));
+    ctx.beginPath(); ctx.moveTo(-w * 0.26, -h * 0.37); ctx.lineTo(-w * 0.06, -h * 0.37); ctx.lineWidth = Math.max(2, size * 0.1) + 1; ctx.strokeStyle = '#fffdf6'; ctx.stroke();
+    for (let i = 0; i < 3; i++) {
+      const bob = Math.max(0, Math.sin(t * 6 - i * 0.9)) * size * 0.22;
+      D.circle(ctx, (i - 1) * w * 0.24, -h * 0.85 - bob, size * 0.11); ctx.fillStyle = '#2457b3'; ctx.fill();
+    }
+    ctx.restore();
+  };
+  /** les icônes de l'aide : 'duel' (deux équipes), 'aim' (viser), 'breath' (le souffle), 'power' (l'intensité), 'brush' (brosser), 'house' (les points), 'hats' (les coiffes), 'duo' (jouer à deux) */
   T.drawIcon = function (ctx, kind, w, h) {
     const cam = new Cam(), s = Math.min(w, h), p = {};
     let clipped = false;
@@ -599,7 +699,7 @@
       cam.set(T.fitPose({ x: 0, y: 0, w, h }, spec));
       ctx.save(); clipped = true;
       D.roundRect(ctx, 1.5, 1.5, w - 3, h - 3, s * 0.12); ctx.clip();
-      T.drawSheet(ctx, cam, 'cancale', { numbers: kind === 'house' });
+      T.drawSheet(ctx, cam, 'cancale');
     };
     const done = () => { if (!clipped) return; ctx.restore(); D.roundRect(ctx, 1.5, 1.5, w - 3, h - 3, s * 0.12); ink(ctx, Math.max(2, s * 0.045)); };
     if (kind === 'aim') {
@@ -629,9 +729,20 @@
       T.drawArrow(ctx, w * 0.9, h * 0.84, s * 0.12, 1);
     } else if (kind === 'house') {
       lane({ pitch: 56 * DEG, d: 9, yf: 9.4, fitW: 5.2, yA: TEE - 2.3, yB: TEE + 2.2, rA: 0.95, rB: 0.06 });
+      [[0.95, TEE - 0.55, 1], [-0.45, TEE + 0.7, 0], [-0.75, TEE - 0.3, 0], [0.12, TEE + 0.08, 0]].sort((a, b) => b[1] - a[1]).forEach((q) => T.drawStone(ctx, cam, q[0], q[1], q[2], { glow: q[2] === 0 }));
       done();
-      cam.proj(0, TEE, 0, p);
-      T.text(ctx, '10', p.x - s * 0.02, p.y, s * 0.17, '#ffd34d', 'center');
+      cam.proj(0.1, TEE - 1.5, 0, p);
+      T.text(ctx, '+3', p.x, p.y, s * 0.2, '#ffd34d', 'center');
+    } else if (kind === 'duel') {
+      const sw = w * 0.4, sh = h * 0.6;
+      ctx.save(); ctx.translate(w * 0.04, h * 0.2); T.drawStoneIcon(ctx, sw, sh, false, 0); ctx.restore();
+      ctx.save(); ctx.translate(w * 0.56, h * 0.2); T.drawStoneIcon(ctx, sw, sh, false, 1); ctx.restore();
+      T.text(ctx, 'VS', w * 0.5, h * 0.5, s * 0.2, '#ffd34d', 'center');
+    } else if (kind === 'duo') {
+      const sw = w * 0.4, sh = h * 0.6;
+      ctx.save(); ctx.translate(w * 0.04, h * 0.2); T.drawStoneIcon(ctx, sw, sh, false, 0); ctx.restore();
+      ctx.save(); ctx.translate(w * 0.56, h * 0.2); T.drawStoneIcon(ctx, sw, sh, false, 1); ctx.restore();
+      T.text(ctx, '1 · 2', w * 0.5, h * 0.88, s * 0.17, '#2457b3', 'center', true);
     } else if (kind === 'hats') {
       ['bronze', 'silver', 'gold'].forEach((tier, i) => MG.art.coiffe(ctx, w * (0.2 + i * 0.3), h * 0.9, h * 0.8, tier, { t: 1 }));
     }
@@ -647,7 +758,7 @@
     cam.set(pose);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
-    T.drawSheet(ctx, cam, 'cancale', { numbers: true });
+    T.drawSheet(ctx, cam, 'cancale');
     // des pierres : deux jaunes dans la maison, une rouge au bouton, une rouge qui arrive avec ses deux brosseurs
     const st = [[-0.55, TEE + 0.2, 1], [0.7, TEE - 0.55, 1], [0.12, TEE + 0.05, 0], [0.18, TEE - 4.2, 0]];
     st.sort((a, b) => b[1] - a[1]).forEach((s) => T.drawStone(ctx, cam, s[0], s[1], s[2], {}));

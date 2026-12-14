@@ -11,7 +11,7 @@
   const dprOf = () => Math.min(2, window.devicePixelRatio || 1);
 
   /* ---------- progression sauvegardée ---------- */
-  const DEFAULT = { unlocked: ['bronze'], stars: {}, best: {}, discovered: [], howto: false, howto2: false, howto3: false, howto4: false, howto5: false, unlockAll: false, endlessStage: 0 };
+  const DEFAULT = { unlocked: ['bronze'], stars: {}, best: {}, discovered: [], howto: false, howto2: false, howto3: false, howto4: false, howto5: false, unlockAll: false, endlessStage: 0, duo5: false };
   let progress = Object.assign({}, DEFAULT, MG.store.get('progress', {}));
   const save = () => MG.store.set('progress', progress);
   const G2 = MG.galette;          // jeu 2, Galett'Breizh (js/galette)
@@ -31,7 +31,8 @@
   let g4 = null;                // le moteur du jeu 4
   let current4 = null;          // la partie du jeu 4 en cours : { round, place, endless }
   let g5 = null;                // le moteur du jeu 5
-  let current5 = null;          // la partie du jeu 5 en cours : { round, place }
+  let current5 = null;          // la partie du jeu 5 en cours : { round, place, duo }
+  let order5 = [], thrown5 = 0; // Curl'Breizh : l'ordre des pierres de la manche (0 = les tiennes, 1 = l'adversaire) et combien sont lancées : pour le HUD
   let lastPeppers = -1;
   let portraitHinted = false;   // l'astuce « tourne le téléphone » (Galett'Breizh en portrait, au doigt) n'est donnée qu'une fois
   let hintNext = false;
@@ -178,18 +179,18 @@
     MG.audio.musicStart(place.tier);
   }
 
-  /** lance une manche du jeu 5 (1 = Cancale, 2 = Saint-Malo, 3 = Mont-Saint-Michel, puis on refait le tour, en plus dur) : pas de mode infini */
-  function startCurling(round) {
+  /** lance une partie du jeu 5 (1 = Cancale, 2 = Saint-Malo, 3 = Mont-Saint-Michel, puis on refait le tour, en plus dur) : pas de mode infini ; opts.duo : un ami joue à la place de l'adversaire */
+  function startCurling(round, opts) {
     gameId = 5;
-    const place = G5.round(round);
-    current5 = { round: place.round, place };
+    const place = G5.round(round), duo = !!(opts && opts.duo != null ? opts.duo : progress.duo5);
+    current5 = { round: place.round, place, duo };
     go('play');
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();      // Entrée = fixer / lancer : aucun bouton ne doit rester sélectionné derrière
-    setupHud5(place);
+    setupHud5(place, duo);
     if (!g5) g5 = new MG.CurlingGame(game, hooks5);
     game.ext = g5;
     g5.setInsets(gameInsets());
-    g5.start(current5.round);
+    g5.start(current5.round, { duo });
     MG.audio.musicStart(place.tier);
   }
 
@@ -382,11 +383,19 @@
     2: { title: 'Choisis ta crêperie', goal: (lv) => lv.galettes, unit: 'galettes', play: (lv) => startGalette(lv.round) },
     3: { title: 'Choisis ton quai', goal: (lv) => lv.goal, unit: 'lignes', play: (lv) => startEmpil(lv.round) },
     4: { title: 'Choisis ton défi', goal: (lv) => G4.labelOf(lv.goalE), unit: 'tuile', play: (lv) => startFusion(lv.round) },
-    5: { title: 'Choisis ta patinoire', goal: (lv) => lv.target, unit: 'points', play: (lv) => startCurling(lv.round) },
+    5: { title: 'Choisis ta patinoire', goal: (lv) => lv.ends, unit: 'manches', rec: 'meilleure avance', fmt: (v) => '+' + v, play: (lv) => startCurling(lv.round) },
   };
+  /** Curl'Breizh : le bouton qui choisit l'adversaire, l'ordinateur ou un ami (à deux, on se passe la télécommande) */
+  function refreshDuo() {
+    const b = $('#btn-duo');
+    if (!b) return;
+    b.textContent = progress.duo5 ? 'Adversaire : un ami' : 'Adversaire : l’ordinateur';
+    b.setAttribute('aria-pressed', progress.duo5 ? 'true' : 'false');
+  }
   function renderLevels() {
     const grid = $('#level-grid'), info = LEVEL_UI[gameId] || LEVEL_UI[1];
     $('#levels-title').textContent = info.title;
+    refreshDuo();
     grid.innerHTML = '';
     levelList().forEach((lv, i) => {
       const locked = !isUnlocked(lv.id);
@@ -403,7 +412,7 @@
         '<div class="lv-info">' +
         '<div class="lv-stars"><canvas></canvas><canvas></canvas><canvas></canvas></div>' +
         '<p class="lv-blurb">' + lv.blurb + '</p>' +
-        '<div class="lv-meta"><span><b>' + info.goal(lv) + '</b>' + info.unit + '</span><span><b>' + (levelBest(lv.id) || '–') + '</b>record</span></div>' +
+        '<div class="lv-meta"><span><b>' + info.goal(lv) + '</b>' + info.unit + '</span><span><b>' + (levelBest(lv.id) ? (info.fmt ? info.fmt(levelBest(lv.id)) : levelBest(lv.id)) : '–') + '</b>' + (info.rec || 'record') + '</span></div>' +
         (locked ? '<div class="lv-locked-note">Gagne la coiffe précédente</div>' : '<span class="btn lv-play">Jouer</span>') +
         '</div></div>';
       if (locked) {
@@ -503,8 +512,8 @@
     requestAnimationFrame(() => { drawAvatar(); syncHudInset(); });
   }
   /** le nombre de points affiché, avec son petit « pop » quand il change */
-  function showScore(score) {
-    const el = $('#hud-score');
+  function showScore(score, sel) {
+    const el = $(sel || '#hud-score');
     if (el.textContent !== String(score)) {
       el.textContent = String(score);
       el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
@@ -522,7 +531,7 @@
   }
   function buildLives(lives, max, lost) {
     lastMax = max;
-    if (gameId === 5) { buildStones(lives, max, lost); return; }
+    if (gameId === 5) { buildStones(); paintTeamIcons(); return; }
     const box = $('#hud-lives');
     box.innerHTML = '';
     const size = Math.round((gameId === 2 && narrowHud() ? 1.3 : 1.8) * rem());      // Galett'Breizh a le poivre en plus : sur un petit écran, les coiffes de vie rétrécissent
@@ -535,20 +544,31 @@
     }
     box.setAttribute('aria-label', lives + ' vie' + (lives > 1 ? 's' : '') + ' restante' + (lives > 1 ? 's' : ''));
   }
-  /** Curl'Breizh : les pierres qu'il reste à lancer, à la place des coiffes de vie (celles déjà lancées sont pâles) ; sur un petit écran, une seule pierre et « ×4 » */
-  function buildStones(left, total, lost) {
-    const box = $('#hud-lives'), narrow = narrowHud();
+  /** Curl'Breizh : les pierres de la manche dans l'ordre où elles seront lancées, rouges (les tiennes) et jaunes (l'adversaire) ; celles déjà lancées sont pâles ;
+      sur un petit écran, une seule pierre (la prochaine) et « ×4 » pour celles qui restent */
+  function buildStones() {
+    const box = $('#hud-lives'), narrow = narrowHud(), total = order5.length, left = total - thrown5;
     box.innerHTML = '';
-    const h = Math.round((narrow ? 1.5 : 1.6) * rem() * (!narrow && total > 6 ? 0.86 : 1)), w = Math.round(h * 1.25);
-    for (let i = 0; i < (narrow ? 1 : total); i++) {
+    const h = Math.round((narrow ? 1.5 : 1.6) * rem() * (!narrow && total > 8 ? 0.82 : !narrow && total > 6 ? 0.9 : 1)), w = Math.round(h * 1.25);
+    if (narrow) {
       const c = document.createElement('canvas');
-      const spent = narrow ? left <= 0 : i >= left;
-      D.paintInto(c, w, h, (ctx) => G5.art.drawStoneIcon(ctx, w, h, spent));
-      if (lost && (narrow ? i === 0 : i === left)) c.className = 'lost';
+      D.paintInto(c, w, h, (ctx) => G5.art.drawStoneIcon(ctx, w, h, left <= 0, left > 0 ? order5[thrown5] : 0));
       box.appendChild(c);
+      const b = document.createElement('b'); b.textContent = '\u00d7' + left; box.appendChild(b);
+    } else {
+      for (let i = 0; i < total; i++) {
+        const c = document.createElement('canvas');
+        D.paintInto(c, w, h, (ctx) => G5.art.drawStoneIcon(ctx, w, h, i < thrown5, order5[i]));
+        if (i === thrown5) c.className = 'next';
+        box.appendChild(c);
+      }
     }
-    if (narrow) { const b = document.createElement('b'); b.textContent = '\u00d7' + left; box.appendChild(b); }
-    box.setAttribute('aria-label', left + ' pierre' + (left > 1 ? 's' : '') + ' à lancer');
+    box.setAttribute('aria-label', left + ' pierre' + (left > 1 ? 's' : '') + ' à lancer dans la manche');
+  }
+  /** les deux pierres du HUD, à côté des deux scores : rouge pour toi (ou le joueur 1), jaune pour l'adversaire */
+  function paintTeamIcons() {
+    const h = Math.round((narrowHud() ? 1.25 : 1.55) * rem()), w = Math.round(h * 1.25);
+    [0, 1].forEach((tm) => D.paintInto($('#hud-ic' + tm), w, h, (ctx) => G5.art.drawStoneIcon(ctx, w, h, false, tm)));
   }
   /* ---------- HUD de Galett'Breizh : points, morceaux posés sur les assiettes, vies, coups de poivre ---------- */
   function setupHud2(place) {
@@ -703,27 +723,32 @@
     onEnd: (res) => safeShowResult(res),
   };
 
-  /* ---------- HUD de Curl'Breizh : points sur l'objectif de la patinoire, pierres restantes à la place des coiffes ---------- */
-  function setupHud5(place) {
+  /* ---------- HUD de Curl'Breizh : le score de chaque équipe, la manche en cours, et les pierres de la manche à la place des coiffes ---------- */
+  function setupHud5(place, duo) {
     mood = 'normal';
     document.body.dataset.mode = 'curling';
     $('#hud-hint').textContent = 'OK = fixer / lancer';
     $('#hud-score').textContent = '0';
+    $('#hud-score2').textContent = '0';
+    $('#hud-rname').textContent = duo ? 'Joueur 2' : place.rival.name;
     $('#hud-goalfill').style.width = '0%';
-    $('#hud-goaltxt').textContent = '0/' + place.target;
+    $('#hud-goaltxt').innerHTML = '<span class="lbl">Manche </span>1/' + place.ends;
     paintGoalHat(place.tier);
-    lastLives = place.stones;
-    buildLives(place.stones, place.stones, false);
+    order5 = []; thrown5 = 0; lastLives = 0;
+    buildStones();
+    paintTeamIcons();
     paintPepperIcons();                                            // le bouton tactile d'action : une pierre, et « Fixer » (puis « Lancer »)
     requestAnimationFrame(() => { drawAvatar(); syncHudInset(); });
   }
   const hooks5 = {
-    onScore: showScore,
-    onLives(left, total, lost) { lastLives = left; buildLives(left, total, lost); },
-    onProgress(done, total, text) {
-      $('#hud-goalfill').style.width = (total ? Math.min(100, (done / total) * 100) : 0) + '%';
-      $('#hud-goaltxt').textContent = text || done + '/' + total;
+    onScore(a, b) { showScore(a); showScore(b, '#hud-score2'); },
+    onMatch(info) {
+      $('#hud-goaltxt').innerHTML = '<span class="lbl">Manche </span>' + (info.extra ? '+' + (info.end - info.ends) : info.end + '/' + info.ends);
+      $('#hud-score').setAttribute('aria-label', info.names[0] + ' : ' + info.score[0] + ' point' + (info.score[0] > 1 ? 's' : ''));
+      $('#hud-score2').setAttribute('aria-label', info.names[1] + ' : ' + info.score[1] + ' point' + (info.score[1] > 1 ? 's' : ''));
     },
+    onOrder(order, thrown) { order5 = order; thrown5 = thrown; lastLives = order.length - thrown; buildStones(); },
+    onProgress(done, total) { $('#hud-goalfill').style.width = (total ? Math.min(100, (done / total) * 100) : 0) + '%'; },
     onBanner: showBanner,
     onMood: (m, ms) => setMood(m, ms),
     onAction(label) { const sp = $('#btn-pepper span'); if (sp && sp.textContent !== label) sp.textContent = label; },
@@ -1014,40 +1039,52 @@
     openModal('result');
   }
 
-  /** fin d'une manche de Curl'Breizh : les étoiles viennent des points au-delà de l'objectif (1 à 3), la coiffe de la patinoire se gagne et la suivante se débloque */
+  /** fin d'une partie de Curl'Breizh : le tableau des manches ; les étoiles viennent de l'avance au score (1 à 3), la coiffe de la patinoire se gagne et la suivante se débloque ; à deux, on ne gagne que l'honneur */
   function showCurlingResult(res) {
-    const places = G5.places, idx = (res.round - 1) % places.length, place = places[idx];
-    const prev = progress.best[place.id] || 0;
-    const fresh = res.win && prev > 0 && res.score > prev;
-    progress.best[place.id] = Math.max(prev, res.score);
-    if (res.win) {
+    const places = G5.places, idx = (res.round - 1) % places.length, place = places[idx], lap = Math.floor((res.round - 1) / places.length);
+    const prev = progress.best[place.id] || 0, solo = !res.duo, nm = res.names, rv = res.rival;
+    const fresh = solo && res.win && prev > 0 && res.margin > prev;
+    if (solo && res.win) {
+      progress.best[place.id] = Math.max(prev, res.margin);
       progress.stars[place.id] = Math.max(progress.stars[place.id] || 0, res.stars);
       const next = places[idx + 1];
       if (next && progress.unlocked.indexOf(next.id) < 0) progress.unlocked.push(next.id);
+      save();
     }
-    save();
-    const lap = Math.floor((res.round - 1) / places.length);
-    const moreStars = res.win && res.stars < 3 ? res.starGoals[res.stars - 1] - res.score : 0;           // les points qui manquent pour l'étoile suivante
-    $('#res-title').textContent = res.win ? 'Bravo\u00a0!' : 'Perdu\u00a0!';
-    $('#res-title').style.color = res.win ? '#ffc928' : '#ff8a78';
-    $('#res-sub').textContent = res.win
-      ? place.place + '\u00a0: ' + res.score + ' points, l’objectif de ' + res.target + ' est atteint' + (res.stars === 3 ? ', et avec brio\u00a0!' : '\u00a0!') +
-        (res.stars < 3 ? ' Encore ' + moreStars + ' point' + (moreStars > 1 ? 's' : '') + ' pour la ' + (res.stars + 1) + 'e étoile.' : '') +
-        (fresh ? ' Nouveau record\u00a0!' : '') +
-        (idx === places.length - 1 ? ' Le tour de Bretagne reprend, en plus dur.' : '')
-      : res.score + ' point' + (res.score > 1 ? 's' : '') + ' sur ' + res.target + ' à ' + place.place + '. Kenavo, mais pas pour longtemps\u00a0!';
-    if (lap > 0 && res.win) $('#res-sub').textContent += ' (tour ' + (lap + 1) + ')';
+    const more = solo && res.win && res.stars < 3 ? res.starGoals[res.stars - 1] - res.margin : 0;           // les points d'avance qui manquent pour l'étoile suivante
+    let title, sub, color = '#ffc928';
+    if (res.draw) { title = 'Égalité\u00a0!'; color = '#fff1cf'; sub = res.you + ' partout, même après les manches décisives. ' + (solo ? 'Revanche\u00a0?' : 'Quelle partie\u00a0!'); }
+    else if (!solo) { title = nm[res.winner] + ' gagne\u00a0!'; sub = res.you + ' à ' + res.opp + ' à ' + place.place + '. Bravo à tous les deux\u00a0!'; }
+    else if (res.win) {
+      title = 'Victoire\u00a0!';
+      sub = 'Tu bats ' + rv + ' ' + res.you + ' à ' + res.opp + ' à ' + place.place + (res.stars === 3 ? ', et avec brio\u00a0!' : '.') +
+        (res.stars < 3 ? ' Encore ' + more + ' point' + (more > 1 ? 's' : '') + ' d’avance pour la ' + (res.stars + 1) + 'e étoile.' : '') +
+        (fresh ? ' Nouveau record\u00a0!' : '') + (idx === places.length - 1 ? ' Le tour de Bretagne reprend, en plus dur.' : '');
+    } else { title = 'Défaite\u00a0!'; color = '#ff8a78'; sub = rv + ' l’emporte ' + res.opp + ' à ' + res.you + '. Kenavo, mais pas pour longtemps\u00a0!'; }
+    if (lap > 0 && solo && res.win) sub += ' (tour ' + (lap + 1) + ')';
+    $('#res-title').textContent = title;
+    $('#res-title').style.color = color;
+    $('#res-sub').textContent = sub;
     const hh = Math.round(resHatRem() * rem());
-    D.paintInto($('#res-hat'), Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.win ? place.tier : 'ghost', { t: 1 }));
-    paintResultStars(res.stars);
+    D.paintInto($('#res-hat'), Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, solo && res.win ? place.tier : 'ghost', { t: 1 }));
+    if (solo) paintResultStars(res.stars); else $('#res-stars').innerHTML = '';
+    // le tableau : une ligne par équipe, une colonne par manche jouée, puis le total
+    const cols = res.card[0].length, cell = (v, win) => '<td' + (win ? ' class="win"' : '') + '>' + v + '</td>';
+    let head = '<th></th>';
+    for (let e = 0; e < cols; e++) head += '<th>' + (e >= res.ends ? '+' : e + 1) + '</th>';
+    const row = (tm) => {
+      let r = '<th><i class="dot t' + tm + '"></i>' + (solo && tm === 0 ? 'Toi' : nm[tm]) + '</th>';
+      for (let e = 0; e < cols; e++) r += cell(res.card[tm][e], res.card[tm][e] > 0);
+      return '<tr class="' + (res.winner === tm ? 'won' : '') + '">' + r + '<td class="tot">' + (tm ? res.opp : res.you) + '</td></tr>';
+    };
     $('#res-stats').innerHTML =
-      '<div class="stat"><b>' + res.score + '</b><span>Points</span></div>' +
-      '<div class="stat"><b>' + res.inHouse + '</b><span>Dans la maison</span></div>' +
+      '<table class="board" aria-label="Score de chaque manche"><thead><tr>' + head + '<th>Total</th></tr></thead><tbody>' + row(0) + row(1) + '</tbody></table>' +
+      '<div class="stat"><b>' + (res.margin > 0 ? '+' : '') + res.margin + '</b><span>Avance</span></div>' +
       '<div class="stat"><b>' + res.takeouts + '</b><span>Chassées</span></div>' +
       '<div class="stat"><b>' + fmtTime(res.seconds) + '</b><span>Durée</span></div>';
-    $('#btn-next').hidden = !res.win;
-    $('#btn-next').toggleAttribute('data-nav-default', res.win);
-    $('#btn-again').toggleAttribute('data-nav-default', !res.win);
+    $('#btn-next').hidden = !(solo && res.win);
+    $('#btn-next').toggleAttribute('data-nav-default', solo && res.win);
+    $('#btn-again').toggleAttribute('data-nav-default', !(solo && res.win));
     openModal('result');
   }
 
@@ -1442,6 +1479,7 @@
     $('#btn-howto4-ok').addEventListener('click', () => { MG.audio.ui(); closeModal('howto4'); });
     $('#btn-howto5-ok').addEventListener('click', () => { MG.audio.ui(); closeModal('howto5'); });
     $('#btn-carnet').addEventListener('click', () => { MG.audio.ui(); openModal('carnet'); renderCarnet(); });
+    $('#btn-duo').addEventListener('click', () => { MG.audio.ui(); progress.duo5 = !progress.duo5; save(); refreshDuo(); });
     $('#btn-endless').addEventListener('click', () => { MG.audio.ui(); if (gameId === 4) startFusion(1, { endless: true }); else if (gameId === 3) startEmpil(1, { endless: true }); else startLevel(MG.endless.make()); });
     // « La musique » : n'apparaît que s'il y a des pistes enregistrées à créditer
     const hasTracks = !!(MG.tracks && Object.keys(MG.tracks.files).length);
@@ -1462,7 +1500,7 @@
     $('#btn-resume').addEventListener('click', () => { MG.audio.ui(); resume(); });
     /** recommence la manche en cours (ou, avec next, passe à la suivante) dans le jeu ouvert */
     const replay = (next) => {
-      if (gameId === 5) startCurling(current5.round + (next ? 1 : 0));
+      if (gameId === 5) startCurling(current5.round + (next ? 1 : 0), { duo: current5.duo });
       else if (gameId === 4) startFusion(current4.round + (next && !current4.endless ? 1 : 0), { endless: current4.endless });
       else if (gameId === 3) startEmpil(current3.round + (next && !current3.endless ? 1 : 0), { endless: current3.endless });
       else if (gameId === 2) startGalette(current2.round + (next ? 1 : 0));
@@ -1560,7 +1598,7 @@
         if (screen === 'hub') paintHub();
         if (screen === 'levels') { sizeHats(); paintLevelArt(); }
         if (screen === 'play') {
-          buildLives(lastLives, gameId === 5 ? lastMax : gameId >= 2 || !current ? 3 : current.lives, false);
+          buildLives(lastLives, gameId === 5 ? lastMax : gameId >= 2 || !current ? 3 : current.lives, false);          // (Curl'Breizh : buildStones relit l'ordre des pierres)
           drawAvatar(); syncHudInset();
           if (gameId >= 2) { paintPepperIcons(); if (game.ext) game.ext.setInsets(gameInsets()); if (gameId === 5 && g5) g5.refreshAction(); }
         }

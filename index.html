@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#14295a">
 <title>Micheline, jeux bretons</title>
-<meta name="claude:search" content="Micheline, jeux bretons : cinq jeux vidéo cartoon sur la Bretagne, à jouer au clavier, à la télécommande ou au doigt. On tranche des produits du terroir (façon Fruit Ninja), on marche sur des galettes pour les faire tomber (façon BurgerTime), on empile des caisses (façon Tetris), on fait fusionner des tuiles jusqu’au célèbre 4096 (façon 2048) et on lance des pierres de curling sur la glace : il faut viser, donner la bonne intensité et brosser devant la pierre, pendant que la lanceuse respire. Décor d’affiche bretonne avec hermine, coiffes bigoudènes, Cancale, Saint-Malo et Mont-Saint-Michel, et de la cornemuse en musique.">
+<meta name="claude:search" content="Micheline, jeux bretons : cinq jeux vidéo cartoon sur la Bretagne, à jouer au clavier, à la télécommande ou au doigt. On tranche des produits du terroir (façon Fruit Ninja), on marche sur des galettes pour les faire tomber (façon BurgerTime), on empile des caisses (façon Tetris), on fait fusionner des tuiles jusqu’au célèbre 4096 (façon 2048) et on s’affronte au curling, chacun son tour contre un adversaire (ou un ami) : il faut viser, donner la bonne intensité et brosser devant la pierre pour la placer plus près du bouton que celles de l’autre, pendant que la lanceuse respire. Décor d’affiche bretonne avec hermine, coiffes bigoudènes, Cancale, Saint-Malo et Mont-Saint-Michel, et de la cornemuse en musique.">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -57,7 +57,7 @@
           <canvas class="card-art" id="art-game5" aria-hidden="true"></canvas>
           <span class="badge">Jeu 5</span>
           <span class="card-name">Curl’Breizh</span>
-          <span class="card-desc">Vise, dose la force et brosse devant la pierre pour la guider. Attention : Micheline respire !</span>
+          <span class="card-desc">Un duel de curling : vise, dose la force et brosse pour placer tes pierres plus près du bouton que celles de ton adversaire. Attention : Micheline respire !</span>
           <span class="btn card-go">Jouer</span>
         </button>
       </div>
@@ -80,6 +80,7 @@
           <svg class="inf" viewBox="0 0 28 14" aria-hidden="true"><path d="M14 7C11.6 3.2 9.4 1.8 7 1.8a5.2 5.2 0 0 0 0 10.4c2.4 0 4.6-1.4 7-5.2s4.6-5.2 7-5.2a5.2 5.2 0 0 1 0 10.4c-2.4 0-4.6-1.4-7-5.2z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>Mode infini
         </button>
         <button class="pill" id="btn-carnet" type="button">Carnet</button>
+        <button class="pill" id="btn-duo" type="button" aria-pressed="false">Adversaire : l’ordinateur</button>
       </div>
     </header>
     <div class="levels" id="level-grid"></div>
@@ -98,7 +99,14 @@
     <div class="hud-left">
       <canvas id="hud-avatar" class="avatar" aria-hidden="true"></canvas>
       <div class="score-box">
-        <div class="score" id="hud-score" aria-live="polite">0</div>
+        <div class="score-row">
+          <canvas class="team-ic" id="hud-ic0" aria-hidden="true"></canvas>
+          <div class="score" id="hud-score" aria-live="polite">0</div>
+          <span class="vs" id="hud-vs" aria-hidden="true">–</span>
+          <div class="score opp" id="hud-score2" aria-live="polite">0</div>
+          <canvas class="team-ic" id="hud-ic1" aria-hidden="true"></canvas>
+          <span class="rname" id="hud-rname"></span>
+        </div>
         <div class="goal">
           <div class="goal-bar"><i id="hud-goalfill"></i></div>
           <canvas id="hud-goalhat" aria-hidden="true"></canvas>
@@ -262,12 +270,13 @@
       <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
       <div class="panel-body">
         <ul class="howto-list">
-          <li><canvas data-icon5="aim" aria-hidden="true"></canvas><p><b>← →</b> orientent le tir, puis <b>OK</b> fixe la visée. Mais Micheline <b>respire</b> : la ligne de visée dérive avec son souffle !</p></li>
-          <li><canvas data-icon5="breath" aria-hidden="true"></canvas><p><b>Garde ton calme.</b> Appuie sur OK quand l’aiguille est dans le vert : ballon plein ou ballon vide, la visée est la plus stable.</p></li>
+          <li><canvas data-icon5="duel" aria-hidden="true"></canvas><p><b>Un duel !</b> Tu lances les pierres <b>rouges</b>, ton adversaire les <b>jaunes</b> : Yannig, Surcouf ou Merlin, chacun son tour. Tout se joue sur plusieurs manches.</p></li>
+          <li><canvas data-icon5="aim" aria-hidden="true"></canvas><p><b>← →</b> orientent le tir, puis <b>OK</b> fixe la visée. Mais Micheline <b>respire</b> : la ligne dérive avec son souffle. Appuie quand l’aiguille est dans le vert !</p></li>
           <li><canvas data-icon5="power" aria-hidden="true"></canvas><p>Une jauge monte et descend : <b>OK</b> l’arrête et lance la pierre. Trop courte, elle n’atteint pas la ligne ; trop longue, elle sort. <b>↓</b> revient à la visée.</p></li>
-          <li><canvas data-icon5="brush" aria-hidden="true"></canvas><p><b>Brosse devant la pierre !</b> <b>←</b> ou <b>→</b> la tire du côté brossé, <b>↑</b> brosse des deux côtés pour l’allonger. Les brosseurs se fatiguent vite.</p></li>
-          <li><canvas data-icon5="house" aria-hidden="true"></canvas><p><b>La maison :</b> bouton 10, cercle rouge 6, blanc 3, bleu 1. Une pierre qui en chasse une adverse rapporte <b>+2</b>. Les pierres restent sur la glace !</p></li>
-          <li><canvas data-icon5="hats" aria-hidden="true"></canvas><p>Quand toutes les pierres sont lancées, il faut avoir assez de points pour gagner la coiffe : <b>bronze, argent, puis or</b>. Plus de points, plus d’étoiles !</p></li>
+          <li><canvas data-icon5="brush" aria-hidden="true"></canvas><p><b>Brosse devant la pierre !</b> <b>←</b> ou <b>→</b> la tire du côté brossé, <b>↑</b> brosse des deux côtés pour l’allonger. Les brosseurs se fatiguent vite. Pendant le tour de l’adversaire, tiens <b>OK</b> pour accélérer.</p></li>
+          <li><canvas data-icon5="house" aria-hidden="true"></canvas><p><b>Le décompte :</b> à la fin de la manche, seule l’équipe dont la pierre est <b>la plus proche du bouton</b> marque : un point par pierre mieux placée que la meilleure de l’autre. Une pierre peut en <b>chasser</b> une autre, et la <b>dernière pierre</b> est un avantage.</p></li>
+          <li><canvas data-icon5="hats" aria-hidden="true"></canvas><p>Gagne la partie pour la coiffe : <b>bronze, argent, puis or</b>. Plus ton avance est grande, plus tu as d’étoiles !</p></li>
+          <li class="wide"><canvas data-icon5="duo" aria-hidden="true"></canvas><p><b>À deux ?</b> Sur l’écran des patinoires, choisis <b>Un ami</b> au lieu de l’ordinateur : vous vous passez la télécommande (ou le clavier, ou l’écran) pour chaque pierre. Pas de coiffe en jeu, juste le plaisir de gagner.</p></li>
         </ul>
       </div>
       <footer class="panel-foot">
@@ -339,6 +348,7 @@
 <script src="js/fusion/art.js"></script>
 <script src="js/fusion/game.js"></script>
 <script src="js/curling/levels.js"></script>
+<script src="js/curling/ai.js"></script>
 <script src="js/curling/art.js"></script>
 <script src="js/curling/game.js"></script>
 <script src="js/core/tracks.js"></script>
