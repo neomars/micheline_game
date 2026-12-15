@@ -12,6 +12,7 @@
       console.error('Échec du démarrage', err);
       throw err;
     }
+    if (MG.musicCache) MG.musicCache.start();         // la musique se télécharge en silence au premier lancement (js/core/musiccache.js)
   }
   const fonts = document.fonts;
   if (fonts && fonts.load) {

@@ -257,6 +257,8 @@ Une flèche déjà tenue quand la pierre part est **ignorée jusqu’à ce qu’
 
 La musique est faite de **vrais enregistrements libres de droits** (dossier `music/`, des MP3), pas de musique synthétisée. Un seul élément `<audio>` les joue, avec un court fondu quand on change d’écran. Chaque écran a sa liste de pistes ; au retour sur un écran, on passe à la piste suivante. Le titre et l’interprète s’affichent un instant en bas de l’écran (« ♪ Hanter dro – An dro · Cornemuse et bombarde · Breizh Partitions »), et le bouton **La musique** de l’écran des niveaux donne les crédits et les licences. Le bouton son coupe tout ; la musique s’arrête quand l’onglet est masqué ; si un fichier manque ou ne se lit pas, le jeu passe à la piste suivante, puis, si toute la liste est en échec, à la cornemuse synthétisée (voir plus bas) : jamais de silence.
 
+**Préchargement silencieux** (`js/core/musiccache.js`) : au premier lancement, le jeu télécharge en arrière-plan toutes les pistes de `music/` (trois secondes après le démarrage, une piste après l’autre, sans rien afficher ni demander) et les range dans le cache du navigateur (Cache Storage). Aux lancements suivants chaque piste se lit sans attente et sans réseau ; si une copie est illisible, la piste se relit depuis le serveur. Chaque copie porte l’empreinte de son fichier (`rev` dans `tracks.js`, écrite par `tools/make-music.py`) : une piste régénérée remplace l’ancienne, qui est jetée. Rien n’est fait là où ce serait inutile ou impossible : dans l’application Fire TV (les pistes sont déjà dans le paquet), depuis un fichier local (`file://`), sur une page non sécurisée ou sans cache, ou quand l’économiseur de données est activé ; un échec ne laisse aucune trace, on réessaie au lancement suivant.
+
 <!-- MUSIQUE:DEBUT -->
 | Écran | Pistes, dans l’ordre (interprète · licence) |
 |---|---|
@@ -415,6 +417,7 @@ js/core/i18n.js       les textes : `MG.t()`, pluriels, langue choisie (`?lang=`)
 js/lang/fr/           les textes français : `common.js`, un fichier par jeu, `products.js`, `music.js` (voir « Les textes et les langues »)
 js/core/nav.js        navigation à la télécommande : focus spatial, Sélection, Retour, mode télé
 js/core/tracks.js     les pistes enregistrées et la liste de chaque écran (généré par tools/make-music.py)
+js/core/musiccache.js préchargement silencieux des pistes dans le cache du navigateur (premier lancement)
 js/core/recorded.js   lecteur des pistes : un seul <audio>, fondus, enchaînement, secours
 js/core/tunes.js      les airs de la cornemuse synthétisée (notation ABC-lite) et leurs listes de lecture
 js/core/audio.js      bruitages ; synthèse de la cornemuse (secours) : chalumeau, bourdons, caisse claire, séquenceur

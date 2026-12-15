@@ -129,11 +129,17 @@ def js(s):
     return json.dumps(s, ensure_ascii=False)
 
 
+def rev_of(tid):
+    import hashlib
+    return hashlib.sha1(open(os.path.join(OUT, tid + '.mp3'), 'rb').read()).hexdigest()[:10]
+
+
 def write_tracks_js(have, lists):
     # « sub » (l'instrument) et « by » (les auteurs et leur rôle) sont des textes affichés : ils vivent dans js/lang/<langue>/music.js (clés track.<id>.sub et track.<id>.by),
     # pas dans ce fichier (tools/check-lang.js vérifie que chaque piste en a un)
-    files = ',\n'.join('    %s: { src: %s, title: %s, lic: %s, page: %s, gain: %s }' % (
-        js(tid), js('music/' + tid + '.mp3'), js(t['title']), js(t.get('lic', t['licence'])),
+    # « rev » : l'empreinte du fichier MP3 ; le préchargement silencieux (js/core/musiccache.js) s'en sert pour ne jamais rejouer l'ancienne copie d'une piste régénérée
+    files = ',\n'.join('    %s: { src: %s, rev: %s, title: %s, lic: %s, page: %s, gain: %s }' % (
+        js(tid), js('music/' + tid + '.mp3'), js(rev_of(tid)), js(t['title']), js(t.get('lic', t['licence'])),
         js(t['page']), js(t.get('gain', 1))) for tid, t in have.items())
     ls = ',\n'.join('    %s: %s' % (k, js(v)) for k, v in lists.items())
     with open(os.path.join(ROOT, 'js', 'core', 'tracks.js'), 'w', encoding='utf-8') as f:

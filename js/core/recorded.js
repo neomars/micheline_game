@@ -54,7 +54,11 @@
     el.preload = 'auto';
     el.setAttribute('playsinline', '');
     el.addEventListener('ended', () => { if (cur) play(cur.key, cur.idx + 1); });
-    el.addEventListener('error', () => { if (cur) fail(cur.id); });
+    el.addEventListener('error', () => {
+      if (!cur) return;
+      if (MG.musicCache && MG.musicCache.drop(cur.id)) { play(cur.key, cur.idx); return; }     // la copie locale est illisible : on relit la piste depuis le serveur
+      fail(cur.id);
+    });
     return el;
   }
 
@@ -77,7 +81,7 @@
     pending = false;
     vol = 0; apply();
     a.muted = muted;
-    a.src = f.src;
+    a.src = (MG.musicCache && MG.musicCache.url(id)) || f.src;        // la copie locale (préchargée en silence, voir musiccache.js) ou, à défaut, le fichier du serveur
     const go = () => { if (my !== epoch) return; if (announced !== id) { announced = id; announce(id); } ramp(LEVEL * (f.gain || 1), FADE_IN); };
     let p;
     try { p = a.play(); } catch (e) { fail(id); return; }
