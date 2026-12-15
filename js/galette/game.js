@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
+  const tr = MG.t, trn = MG.tn;                                   // les textes viennent de js/lang/<langue>/galette.js
   const G = MG.galette, A = G.art, U = MG.util, D = MG.draw, TAU = U.TAU, INK = D.INK;
   const { PW, NSEG, yOf } = G;
   const SEGW = PW / NSEG;
@@ -79,7 +80,7 @@
       this._emit('onLives', this.lives, this.maxLives, false);
       this._emit('onPepper', this.peppers, false);
       this._emit('onProgress', 0, this._total());
-      this._emit('onBanner', lv.name, (lv.lap ? 'Tour ' + (lv.lap + 1) + ' · ' : '') + 'Prépare les galettes !', 1300);
+      this._emit('onBanner', lv.name, tr(lv.lap ? 'galette.game.readyLap' : 'galette.game.ready', { n: lv.lap + 1 }), 1300);
       this._emit('onMood', 'normal', 700);
       sfx('tick');
     }
@@ -198,7 +199,7 @@
       if (h) { h.blinkT -= dt; if (h.blinkT <= 0) { h.blink = 0.14; h.blinkT = rand(2.2, 4.4); } if (h.blink > 0) h.blink -= dt; }
       if (this.mode === 'ready') {
         this.readyT -= dt;
-        if (this.readyT <= 0) { this.mode = 'play'; this._emit('onBanner', 'C’est parti !', '', 700); sfx('go'); }
+        if (this.readyT <= 0) { this.mode = 'play'; this._emit('onBanner', tr('common.go'), '', 700); sfx('go'); }
       } else if (this.mode === 'play') {
         this._updatePlay(dt);
       } else if (this.mode === 'dying') {
@@ -425,7 +426,7 @@
       this.score += CFG.points.galette;
       this._emit('onScore', this.score);
       const cx = st.x0 + PW / 2, y = this._plateY(st);
-      this._text(cx, y - 1.5, 'Galette complète !', '#ffd34d', 1.2, 1.6);
+      this._text(cx, y - 1.5, tr('galette.game.plateDone'), '#ffd34d', 1.2, 1.6);
       this._burst(cx, y - 0.4, 18, true);
       sfx('combo', 5);
       this._emit('onMood', 'wow', 800);
@@ -557,7 +558,7 @@
       }
       this._pepperCloud(h);
       sfx('pepper');
-      if (n) { sfx('stun'); this._text(h.x, h.y - 2.1, n > 1 ? 'Atchoum ×' + n : 'Atchoum !', '#ffffff', 1); }
+      if (n) { sfx('stun'); this._text(h.x, h.y - 2.1, tr(n > 1 ? 'galette.game.sneezeN' : 'galette.game.sneeze', { n }), '#ffffff', 1); }
       return true;
     }
 
@@ -590,9 +591,9 @@
     _takeBonus(b) {
       this.bonus = null; this.bonusT = rand(16, 24); this.bonuses++;
       let pts, label;
-      if (b.kind === 'poivre') { this.peppers = Math.min(CFG.maxPeppers, this.peppers + 3); pts = CFG.points.pepperPot; label = '+3 poivre'; }
-      else if (b.kind === 'bolee') { this.peppers = Math.min(CFG.maxPeppers, this.peppers + 1); pts = CFG.points.cider; label = 'Bolée ! +1 poivre'; }
-      else { pts = CFG.points.kouign; label = 'Kouign-amann !'; }
+      if (b.kind === 'poivre') { this.peppers = Math.min(CFG.maxPeppers, this.peppers + 3); pts = CFG.points.pepperPot; label = tr('galette.game.pickPepper'); }
+      else if (b.kind === 'bolee') { this.peppers = Math.min(CFG.maxPeppers, this.peppers + 1); pts = CFG.points.cider; label = tr('galette.game.pickCider'); }
+      else { pts = CFG.points.kouign; label = tr('galette.game.pickKouign'); }
       this.score += pts;
       this._emit('onScore', this.score);
       this._emit('onPepper', this.peppers, false);
@@ -622,14 +623,14 @@
       this._emit('onMood', 'ouch', 1400);
       sfx('hurt');
       this.shake = 0.6;
-      if (this.lives <= 0) this._emit('onBanner', 'Perdu !', 'Les ennemis ont eu raison de toi', 1500);
+      if (this.lives <= 0) this._emit('onBanner', tr('result.lose'), tr('galette.game.lostSub'), 1500);
     }
 
     _afterDeath() {
       if (this.lives <= 0) { this.mode = 'lost'; this.endT = 0.9; sfx('lose'); return; }
       this._resetActors(false);
       this.mode = 'play';
-      this._emit('onBanner', 'On y retourne !', this.lives + (this.lives > 1 ? ' vies' : ' vie') + ' restante' + (this.lives > 1 ? 's' : ''), 900);
+      this._emit('onBanner', tr('common.retry'), trn('hud.lives', this.lives), 900);
       this._emit('onMood', 'normal', 600);
     }
 
@@ -641,7 +642,7 @@
       this.timeBonus = bonus;
       this.score += bonus;
       this._emit('onScore', this.score);
-      this._emit('onBanner', 'Bravo !', 'Toutes les galettes sont servies', 2200);
+      this._emit('onBanner', tr('result.win'), tr('galette.game.winSub'), 2200);
       this._emit('onMood', 'wow', 2400);
       this._burst(this.hero.x, this.hero.y - 1, 24, true);
       sfx('win');

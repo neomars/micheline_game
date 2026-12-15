@@ -10,7 +10,8 @@ const vm = require('vm');
 
 const sandbox = { window: { MG: {} }, console };
 vm.createContext(sandbox);
-for (const f of ['levels.js', 'ai.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'curling', f), 'utf8'), sandbox, { filename: f });
+// les textes (js/core/i18n.js + js/lang/fr) se chargent avant les règles : levels.js en lit les noms des adversaires et des lieux
+for (const f of ['core/i18n.js', 'lang/fr/common.js', 'lang/fr/curling.js', 'curling/levels.js', 'curling/ai.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), sandbox, { filename: f });
 const C = sandbox.window.MG.curling;
 const A = C.ai;
 const { Sim, Match, CFG, G, DEG, TEE, RINGS } = C;
@@ -342,12 +343,44 @@ console.log('les lieux, les rivaux et les tours');
   eq(C.places.map((p) => p.round), [1, 2, 3], 'les parties 1, 2 et 3');
   eq(new Set(C.places.map((p) => p.id)).size, 3, 'des identifiants différents');
   eq(C.places.map((p) => p.rival.id), ['yannig', 'surcouf', 'merlin'], 'un rival par lieu, de plus en plus fort');
-  const sk = (id) => C.RIVALS[id].skill;
-  ok(sk('yannig').aimSd > sk('surcouf').aimSd && sk('surcouf').aimSd > sk('merlin').aimSd, 'l’erreur de cap baisse de Yannig à Merlin');
-  ok(sk('yannig').reachSd > sk('surcouf').reachSd && sk('surcouf').reachSd > sk('merlin').reachSd, 'l’erreur de portée aussi');
-  ok(sk('yannig').brush < sk('surcouf').brush && sk('surcouf').brush < sk('merlin').brush, 'les brosseurs sont de meilleurs en meilleurs');
-  ok(sk('yannig').blunder > sk('merlin').blunder && sk('yannig').mistake > sk('merlin').mistake, 'Yannig se trompe de tir plus souvent que Merlin');
-  for (const id of Object.keys(C.RIVALS)) { const rv = C.RIVALS[id]; ok(rv.name && rv.title && rv.skill.topK >= 1 && rv.skill.robust >= 1, `le rival ${id} est complet`); }
+  for (const id of Object.keys(C.RIVALS)) { const rv = C.RIVALS[id]; ok(rv.name && rv.title && rv.id === id, `le rival ${id} a un nom et un titre`); }
+  // l'échelle des niveaux : tous les réglages changent ensemble, dans le bon sens, sans saut
+  const S = C.skillOf;
+  const lo = S(0), hi = S(1);
+  ok(lo.aimSd > hi.aimSd && lo.reachSd > hi.reachSd && lo.blunder > hi.blunder && lo.mistake > hi.mistake && lo.topK > hi.topK, 'au niveau 0 il se trompe beaucoup plus qu’au niveau 1');
+  ok(lo.hits < hi.hits && lo.brush < hi.brush && lo.robust < hi.robust, 'au niveau 1 il chasse, brosse et calcule mieux');
+  eq([lo.brush, lo.robust], [0, 1], 'au niveau 0 ses brosseurs ne brossent pas et il ne tient pas compte de ses erreurs');
+  ok(hi.robust >= 3 && hi.hits === 1 && hi.aimSd < 1 && hi.blunder < 0.05, 'au niveau 1 il calcule finement et ne rate presque rien');
+  eq([JSON.stringify(S(-3)), JSON.stringify(S(7))], [JSON.stringify(lo), JSON.stringify(hi)], 'les niveaux hors de 0 … 1 sont ramenés aux bouts de l’échelle');
+  let prev = S(0), steps = 0;
+  for (let g = 0.02; g <= 1.0001; g += 0.02) {
+    const k = S(g);
+    ok(k.aimSd <= prev.aimSd && k.reachSd <= prev.reachSd && k.blunder <= prev.blunder && k.mistake <= prev.mistake && k.topK <= prev.topK && k.hits >= prev.hits && k.brush >= prev.brush && k.robust >= prev.robust, `niveau ${g.toFixed(2)} : jamais moins bon que le précédent`);
+    ok(k.aimSd >= prev.aimSd * 0.8 && k.reachSd >= prev.reachSd * 0.8 && prev.blunder - k.blunder < 0.05, `niveau ${g.toFixed(2)} : pas de saut brusque de précision`);
+    prev = k; steps++;
+  }
+  // les rivaux de chaque partie : une montée régulière d'une partie à la suivante
+  const grades = [];
+  for (let n = 1; n <= 9; n++) grades.push(C.round(n).rival.grade);
+  ok(grades.slice(0, 6).every((g, i) => i === 0 || g > grades[i - 1]), `le niveau du rival monte à chaque partie des deux premiers tours (${grades.slice(0, 6).join(' · ')})`);
+  ok(grades.every((g) => g >= 0 && g <= 1) && grades[0] === 0, 'il commence tout en bas de l’échelle et ne dépasse jamais le niveau 1');
+  ok(grades.slice(6).every((g, i) => g > grades[i + 3]), 'au troisième tour, chaque rival est encore un cran plus fort qu’au deuxième');
+  ok(C.round(1).rival.skill.brush === 0 && C.round(1).rival.skill.blunder >= 0.3, 'Yannig débute : il ne brosse pas et rate un tir sur trois ou plus');
+  ok(C.round(3).rival.skill.aimSd > 2 * C.round(6).rival.skill.aimSd, 'Merlin ne devient précis qu’au deuxième tour');
+  for (let n = 2; n <= 6; n++) { const a = C.round(n - 1).rival.skill, b = C.round(n).rival.skill; ok(b.aimSd < a.aimSd && b.reachSd < a.reachSd, `partie ${n} : l’adversaire est plus précis qu’à la partie ${n - 1}`); }
+  // l'échauffement : il se trompe plus en début de partie, et il est à son niveau à la dernière manche et aux manches décisives
+  {
+    const lv = C.round(3), sk = lv.rival.skill, w = C.CFG.warm;
+    ok(w > 0 && w <= 1.5, `l’échauffement vaut ${w}`);
+    const at = [1, 2, 3, 4, 5, 6].map((e) => C.skillAt(lv, e));
+    ok(at.every((k, i) => i === 0 || k.aimSd <= at[i - 1].aimSd && k.reachSd <= at[i - 1].reachSd && k.blunder <= at[i - 1].blunder && k.mistake <= at[i - 1].mistake), 'ses erreurs diminuent de manche en manche');
+    near(at[0].aimSd, sk.aimSd * (1 + w), 1e-9, 'à la première manche son erreur de cap est (1 + échauffement) fois plus grande');
+    eq([at[lv.ends - 1], at[lv.ends], at[lv.ends + 1]], [sk, sk, sk], 'à la dernière manche et aux manches décisives il est à son niveau');
+    eq([at[0].brush, at[0].topK, at[0].robust, at[0].hits], [sk.brush, sk.topK, sk.robust, sk.hits], 'l’échauffement ne change que ses erreurs');
+    ok(at[0].blunder <= 0.5 && at[0].mistake <= 0.9, 'ses ratés restent bornés');
+    const before = JSON.stringify(sk); C.skillAt(lv, 1); eq(JSON.stringify(sk), before, 'skillAt ne modifie pas le niveau d’origine');
+    const one = Object.assign({}, lv, { ends: 1 }); eq(C.skillAt(one, 1), sk, 'avec une seule manche, pas d’échauffement');
+  }
   const merlinBefore = JSON.stringify(C.RIVALS.merlin);
   for (let n = 1; n <= 12; n++) {
     const lv = C.round(n), idx = (n - 1) % 3, lap = Math.floor((n - 1) / 3);
@@ -355,15 +388,13 @@ console.log('les lieux, les rivaux et les tours');
     ok(lv.stars[0] >= 1 && lv.stars[1] > lv.stars[0], `partie ${n} : étoiles à ${lv.stars[0]} et ${lv.stars[1]} points d'avance`);
     ok(lv.ends >= 3 && lv.ends <= 5 && lv.stones >= 3 && lv.stones <= 5, `partie ${n} : ${lv.ends} manches de ${lv.stones} pierres par équipe`);
     ok(lv.sway > 0 && lv.breathT > 1 && lv.gaugeT > 0.8, `partie ${n} : souffle et jauge raisonnables`);
-    ok(lv.rival && lv.rival.skill && lv.rival.id === C.places[idx].rival.id, `partie ${n} : le même rival`);
+    ok(lv.rival && lv.rival.skill && lv.rival.id === C.places[idx].rival.id && lv.rival.name === C.places[idx].rival.name, `partie ${n} : le même rival`);
     if (lap > 0) {
       const b = C.places[idx];
-      ok(lv.sway > b.sway && lv.gaugeT < b.gaugeT && lv.rival.skill.aimSd < b.rival.skill.aimSd && lv.rival.skill.brush >= b.rival.skill.brush, `partie ${n} : le tour ${lap + 1} est plus dur que le premier`);
-      ok(lv.rival.skill.robust >= 3 && lv.rival.skill.hits === 1, `partie ${n} : le rival du tour ${lap + 1} calcule plus finement`);
+      ok(lv.sway > b.sway && lv.gaugeT < b.gaugeT && lv.rival.grade > b.grade && lv.rival.skill.brush >= C.skillOf(b.grade).brush, `partie ${n} : le tour ${lap + 1} est plus dur que le premier`);
     }
   }
-  eq(JSON.stringify(C.RIVALS.merlin), merlinBefore, 'les rivaux d’origine ne sont pas modifiés quand on affûte leur copie');
-  eq(C.sharper(C.RIVALS.yannig, 0), C.RIVALS.yannig, 'sharper(…, 0) ne change rien');
+  eq(JSON.stringify(C.RIVALS.merlin), merlinBefore, 'les rivaux d’origine ne sont pas modifiés par les parties');
   for (let i = 1; i < 3; i++) ok(C.places[i].sway > C.places[i - 1].sway && C.places[i].gaugeT < C.places[i - 1].gaugeT, 'le souffle s’agite et la jauge s’accélère d’un lieu à l’autre');
   ok(C.places[2].ends >= C.places[0].ends && C.places[2].stones >= C.places[0].stones, 'l’Or ne donne pas moins de manches ni de pierres que le Bronze');
   ok(C.round(2).curl > 0 && C.round(3).curl < 0 && C.round(1).curl === 0, 'Cancale est droit, Saint-Malo penche à droite, le Mont-Saint-Michel à gauche');
@@ -385,7 +416,7 @@ console.log('l’adversaire');
   }
   eq(A.solveDraw(0, TEE, 1 / 3), null, 'un point hors de portée de la courbe : pas de solution');
   const E = new Sim(FLAT);
-  const sk = C.RIVALS.surcouf.skill;
+  const sk = C.round(2).rival.skill;
   // la valeur d'une glace
   eq(A.valueOf(E, 1), 0, 'une glace vide ne vaut rien');
   const V = new Sim(FLAT); V.add(0.2, TEE, 1); V.add(0.9, TEE, 0);
@@ -505,10 +536,10 @@ console.log('des parties entières');
   };
   const t0 = Date.now();
   let yan = 0, mer = 0, draws = 0;
-  const N = 6;
+  const N = 6, RS = { yannig: C.skillOf(0), merlin: C.skillOf(0.9) };         // un débutant contre un maître
   for (let i = 0; i < N; i++) {
     const lv = C.round(1 + (i % 3)), a = (i % 2 === 0 ? 'merlin' : 'yannig'), b = (i % 2 === 0 ? 'yannig' : 'merlin');
-    const m = playAI(lv, C.RIVALS[a].skill, C.RIVALS[b].skill, 40 + i, i % 2);
+    const m = playAI(lv, RS[a], RS[b], 40 + i, i % 2);
     ok(m.over, `partie ${i + 1} : elle se termine`);
     ok(m.end >= lv.ends && m.end <= lv.ends + 2, `partie ${i + 1} : ${m.end} manches (de ${lv.ends} à ${lv.ends + 2})`);
     eq([m.card[0].length, m.card[1].length], [m.end, m.end], `partie ${i + 1} : une case par manche et par équipe`);
@@ -523,7 +554,7 @@ console.log('des parties entières');
   }
   ok(mer >= 4, `Merlin bat Yannig dans la plupart des parties (${mer} sur ${N}, ${yan} pour Yannig, ${draws} nulles)`);
   // la même partie, jouée deux fois avec le même hasard, donne le même résultat
-  const a1 = playAI(C.round(2), C.RIVALS.surcouf.skill, C.RIVALS.merlin.skill, 77), a2 = playAI(C.round(2), C.RIVALS.surcouf.skill, C.RIVALS.merlin.skill, 77);
+  const a1 = playAI(C.round(2), C.skillOf(0.3), C.skillOf(0.9), 77), a2 = playAI(C.round(2), C.skillOf(0.3), C.skillOf(0.9), 77);
   eq([a1.card, a1.score], [a2.card, a2.score], 'deux ordinateurs rejouent exactement la même partie avec le même hasard');
   console.log(`  (${N + 2} parties entières : ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 }
@@ -540,9 +571,9 @@ console.log('la vitesse');
   const lv = C.round(3), rng = seeded(3), m = new Match(lv, 0);
   for (let i = 0; i < 8; i++) { m.throwStone((rng() * 2 - 1) * 6 * DEG, C.reachOf(0.45 + rng() * 0.3)); let g = 0; while (m.sliding && g++ < 4000) m.advance(1 / 60); }
   const per = [];
-  for (const id of ['yannig', 'surcouf', 'merlin']) {
+  for (const [id, g] of [['yannig', 0], ['surcouf', 0.5], ['merlin', 1]]) {
     t0 = Date.now(); let n = 0;
-    for (; n < 6; n++) A.choose(m.sim, lv, 1, C.RIVALS[id].skill, seeded(n));
+    for (; n < 6; n++) A.choose(m.sim, lv, 1, C.skillOf(g), seeded(n));
     const ms1 = (Date.now() - t0) / n; per.push(ms1);
     ok(ms1 < 400, `${id} réfléchit en ${ms1.toFixed(0)} ms sur une glace de 8 pierres`);
   }

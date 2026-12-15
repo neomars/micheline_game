@@ -1,0 +1,80 @@
+/* Micheline — textes français de Tranch’Breizh (jeu 1, la coupe de produits).
+   Les {mots} entre accolades sont remplacés par le jeu ; « clé.one » / « clé.other » : singulier (0 et 1) et pluriel ; \u00a0 = espace insécable (avant ! ? : ;). */
+window.MG.i18n.add('fr', {
+  /* ---- l’écran des niveaux ---- */
+  'slice.name': 'Tranch’Breizh',
+  'slice.desc': 'Tranche les produits de Bretagne avant qu’ils ne tombent. Trois coiffes à gagner, et un mode infini.',
+  'slice.levels.title': 'Choisis ta coiffe',
+  'slice.levels.unit': 'objectif',
+  'slice.level.bronze.blurb': 'Les parcs à huîtres au lever du jour\u00a0: parfait pour s’échauffer.',
+  'slice.level.silver.blurb': 'Les remparts de la cité corsaire au soleil couchant\u00a0: ça va plus vite.',
+  'slice.level.gold.blurb': 'Le Mont illuminé sous les étoiles\u00a0: seuls les experts tiennent.',
+
+  /* ---- les rangs du mode infini ---- */
+  'slice.rank.mousse': 'Mousse',
+  'slice.rank.matelot': 'Matelot',
+  'slice.rank.pecheur': 'Pêcheur',
+  'slice.rank.corsaire': 'Corsaire',
+  'slice.rank.crepier': 'Maître crêpier',
+  'slice.rank.capitaine': 'Capitaine',
+  'slice.rank.amiral': 'Amiral de Saint-Malo',
+  'slice.rank.gardien': 'Gardien du Mont',
+  'slice.rank.legende': 'Légende bretonne',
+  'slice.rank.say': 'Rang\u00a0: {name}\u00a0!',
+
+  /* ---- les événements surprise du mode infini ---- */
+  'slice.event.crepes.title': 'Pluie de crêpes\u00a0!',
+  'slice.event.crepes.sub': 'Points ×2, rien ne se perd',
+  'slice.event.crepes.badge': 'CRÊPES ×2',
+  'slice.event.urchins.title': 'Banc d’oursins\u00a0!',
+  'slice.event.urchins.sub': 'Ça pique\u00a0: attends qu’ils passent',
+  'slice.event.urchins.badge': 'OURSINS\u00a0!',
+  'slice.event.gold.title': 'Zone ×2\u00a0!',
+  'slice.event.gold.sub': 'Tranche dans la zone rose\u00a0: points doublés',
+  'slice.event.gold.badge': 'ZONE ×2',
+  'slice.event.fog.title': 'Brume sur la baie',
+  'slice.event.fog.sub': 'Les zones ne s’éclairent plus',
+  'slice.event.fog.badge': 'BRUME',
+  'slice.bonus.dodged': 'Esquivé\u00a0!',
+  'slice.bonus.perfect': 'Étape parfaite\u00a0!',
+  'slice.endless.blurb': 'Pas d’objectif\u00a0: tiens le plus longtemps possible, d’une côte à l’autre.',
+  'slice.stage.fest': 'Fest-Noz\u00a0!',
+  'slice.stage.festSub': 'Fin de l’étape {n}\u00a0: points ×2',
+  'slice.stage.hat': '+1 coiffe\u00a0!',
+  'slice.stage.label': 'Étape {n}',
+
+  /* ---- en jeu ---- */
+  'slice.game.ready': 'Prêt\u00a0?',
+  'slice.game.go': 'Tranche\u00a0!',
+  'slice.game.comboMega': 'Méga combo ×{n}',
+  'slice.game.comboSuper': 'Super combo ×{n}',
+  'slice.game.combo': 'Combo ×{n}',
+  'slice.game.ouch': 'Aïe\u00a0!',
+  'slice.game.slowTitle': 'Marée basse\u00a0!',
+  'slice.game.slowSub': 'Le temps ralentit',
+  'slice.game.festSub': 'Tous les points comptent double',
+  'slice.game.winTitle': 'Bravo\u00a0!',
+  'slice.game.winSub': 'Coiffe {tier} gagnée',
+  'slice.game.powerFest': 'FEST-NOZ ×2',
+  'slice.game.powerSlow': 'MARÉE BASSE',
+
+  /* ---- écran de fin ---- */
+  'slice.result.win': 'La coiffe {tier} est à toi, {place} n’a plus de secret pour toi.',
+  'slice.result.winPerfect': 'Sans une égratignure\u00a0! La coiffe {tier} est à toi.',
+  'slice.result.missed': 'Raté\u00a0!',
+  'slice.result.lose.one': 'Il te manquait {n} point pour la coiffe {tier}.',
+  'slice.result.lose.other': 'Il te manquait {n} points pour la coiffe {tier}.',
+  'slice.result.endlessSub': 'Étape {stage}, {place}. Rang\u00a0: {rank}.',
+  'slice.stat.sliced': 'Tranchés',
+
+  /* ---- « Comment jouer ? » ---- */
+  'slice.howto.title': 'Comment jouer\u00a0?',
+  'slice.howto.aria': 'Comment jouer',
+  'slice.howto.endless': '<b>Mode infini</b> (bouton en haut)\u00a0: pas d’objectif, tiens le plus longtemps possible\u00a0! Le lieu change à chaque étape et un fest-noz la conclut. Surprises\u00a0: <b>pluie de crêpes</b>, <b>zone ×2</b>, <b>brume</b>, <b>banc d’oursins</b>.',
+  'slice.howto.hats': 'Atteins l’objectif pour gagner la coiffe\u00a0: <b>bronze, argent, puis or</b>.',
+  'slice.howto.powers': '<b>Bolée de cidre\u00a0:</b> le temps ralentit. <b><span class="nw">Kouign-amann</span> doré\u00a0:</b> <span class="nw">fest-noz</span>, points ×2\u00a0!',
+  'slice.howto.lives': 'Un produit qui tombe fait perdre <b>une coiffe</b>. Tu en as trois.',
+  'slice.howto.urchin': '<b>Pas d’oursin\u00a0!</b> Il coûte une coiffe. Et une flèche pour rien bloque tes touches un instant.',
+  'slice.howto.combo': '<b>Tout ce qui est dans la zone est tranché</b> d’un coup\u00a0: plusieurs à la fois, c’est un combo\u00a0!',
+  'slice.howto.zones': '<b>Quatre zones, quatre flèches.</b> Quand un produit passe dans une zone, appuie sur la flèche de cette zone. Sans télécommande, touche la zone.',
+});

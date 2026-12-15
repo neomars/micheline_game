@@ -5,6 +5,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
+  const tr = MG.t;                                   // les textes viennent de js/lang/<langue>/curling.js
   const C = MG.curling;
   const D = MG.draw, U = MG.util, TAU = U.TAU, INK = D.INK;
   const T = (C.art = {});
@@ -523,7 +524,7 @@
     D.circle(ctx, cx, cy, r);
     D.fillStroke(ctx, D.rad(ctx, cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r, [[0, '#f2fdff'], [0.6, '#a6e0f4'], [1, '#5fb8de']]), Math.max(1.8, R * 0.075));
     D.shine(ctx, cx - r * 0.32, cy - r * 0.38, r * 0.2, r * 0.1, -0.7, 0.8);
-    const word = st.inhale ? 'Inspire' : 'Expire';
+    const word = tr(st.inhale ? 'curling.breath.in' : 'curling.breath.out');
     T.text(ctx, word, cx, cy + r * 0.12, Math.min(R * 0.44, r * 0.55), '#ffffff', 'center');
     // le pendule
     const rw = R * 2.3, rh = Math.max(7, R * 0.28), rx = cx - rw / 2, ry = cy + R + R * 0.34;
@@ -737,7 +738,7 @@
       const sw = w * 0.4, sh = h * 0.6;
       ctx.save(); ctx.translate(w * 0.04, h * 0.2); T.drawStoneIcon(ctx, sw, sh, false, 0); ctx.restore();
       ctx.save(); ctx.translate(w * 0.56, h * 0.2); T.drawStoneIcon(ctx, sw, sh, false, 1); ctx.restore();
-      T.text(ctx, 'VS', w * 0.5, h * 0.5, s * 0.2, '#ffd34d', 'center');
+      T.text(ctx, tr('curling.art.vs'), w * 0.5, h * 0.5, s * 0.2, '#ffd34d', 'center');
     } else if (kind === 'duo') {
       const sw = w * 0.4, sh = h * 0.6;
       ctx.save(); ctx.translate(w * 0.04, h * 0.2); T.drawStoneIcon(ctx, sw, sh, false, 0); ctx.restore();

@@ -5,6 +5,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
+  const tr = MG.t;                                        // les textes viennent de js/lang/<langue>/slice.js
   const U = MG.util, D = MG.draw, TAU = U.TAU, INK = D.INK;
   const P = MG.products;
   const FONT = "'Lilita One','Arial Rounded MT Bold','Trebuchet MS',system-ui,sans-serif";
@@ -133,7 +134,7 @@
       this.waveT = 0.9;
       this._emit('onScore', 0, level.target);
       this._emit('onLives', this.lives, level.lives, false);
-      this._emit('onBanner', 'Prêt ?', level.place, 1100);
+      this._emit('onBanner', tr('slice.game.ready'), level.place, 1100);
       this._emit('onMood', 'normal', 600);
       sfx('tick');
       if (level.endless && MG.Director) this.dir = new MG.Director(this, level);
@@ -348,7 +349,7 @@
       c.n++; c.t = this.real; c.x = x; c.y = y;
       if (c.n < 3) return;
       if (c.n > this.bestCombo) this.bestCombo = c.n;
-      this._text(x, y - this.R * 1.5, (c.n >= 5 ? 'Méga combo ×' : c.n === 4 ? 'Super combo ×' : 'Combo ×') + c.n, '#6fe3ff', 38 + Math.min(c.n, 6) * 3);
+      this._text(x, y - this.R * 1.5, tr(c.n >= 5 ? 'slice.game.comboMega' : c.n === 4 ? 'slice.game.comboSuper' : 'slice.game.combo', { n: c.n }), '#6fe3ff', 38 + Math.min(c.n, 6) * 3);
       sfx('combo', c.n);
       if (c.n === 3) this._emit('onMood', 'wink', 900);
       this.shake = Math.max(this.shake, 0.14);
@@ -373,7 +374,7 @@
       this.combo.n = 0;
       if (this.mode === 'play') {
         this.hazardHits++;
-        this._text(it.x, it.y - R, 'Aïe !', '#ff6a5a', 40);
+        this._text(it.x, it.y - R, tr('slice.game.ouch'), '#ff6a5a', 40);
         this._emit('onSlice', it.p, this.mode);
         this._loseLife(it.x, it.y, 'hazard');
       }
@@ -400,12 +401,12 @@
       this._emit('onMood', 'wow', 1200);
       if (p.power === 'slow') {
         this.slowT = POWER_SECONDS;
-        this._emit('onBanner', 'Marée basse !', 'Le temps ralentit', 1300);
+        this._emit('onBanner', tr('slice.game.slowTitle'), tr('slice.game.slowSub'), 1300);
       } else {
         this.frenzyT = POWER_SECONDS;
         this.frenzyAcc = 0.1;
         this.lockT = 0;
-        this._emit('onBanner', 'Fest-Noz !', 'Tous les points comptent double', 1400);
+        this._emit('onBanner', tr('slice.stage.fest'), tr('slice.game.festSub'), 1400);
       }
       this.specialCd = 16;
     }
@@ -440,7 +441,7 @@
       }
       sfx('win');
       this._emit('onMood', 'happy', 4000);
-      this._emit('onBanner', 'Bravo !', 'Coiffe ' + this.level.name.toLowerCase() + ' gagnée', 1500);
+      this._emit('onBanner', tr('slice.game.winTitle'), tr('slice.game.winSub', { tier: this.level.name.toLowerCase() }), 1500);
     }
 
     _lose() {
@@ -677,7 +678,7 @@
         if (stepA !== stepB && this.countdown > 0.2) this.pads[((stepB % 4) + 4) % 4].press = 0.7;
         if (this.countdown <= 0) {
           this.mode = 'play';
-          this._emit('onBanner', 'Tranchez !', '', 700);
+          this._emit('onBanner', tr('slice.game.go'), '', 700);
           sfx('go');
         }
       } else if (this.mode === 'play') {
@@ -1125,8 +1126,8 @@
 
     _drawPower(ctx, W) {
       const list = [];
-      if (this.frenzyT > 0) list.push({ label: 'FEST-NOZ  ×2', f: this.frenzyT / POWER_SECONDS, c1: '#ffe07a', c2: '#ff9a1f' });
-      if (this.slowT > 0) list.push({ label: 'MARÉE BASSE', f: this.slowT / POWER_SECONDS, c1: '#9ae8ff', c2: '#2aa7c9' });
+      if (this.frenzyT > 0) list.push({ label: tr('slice.game.powerFest'), f: this.frenzyT / POWER_SECONDS, c1: '#ffe07a', c2: '#ff9a1f' });
+      if (this.slowT > 0) list.push({ label: tr('slice.game.powerSlow'), f: this.slowT / POWER_SECONDS, c1: '#9ae8ff', c2: '#2aa7c9' });
       const ev = this.dir && this.dir.badge();                 // mode infini : l'événement en cours (pluie de crêpes, banc d'oursins…)
       if (ev) list.push(ev);
       if (!list.length) return;

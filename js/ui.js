@@ -5,6 +5,7 @@
   'use strict';
   const MG = window.MG;
   const U = MG.util, D = MG.draw, A = MG.art;
+  const tr = MG.t, trn = MG.tn;                       // les textes viennent de js/lang/<langue>/*.js
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   const rem = () => U.rem();
@@ -48,7 +49,7 @@
   let recordShown = false;      // l'annonce « Nouveau record ! » n'est faite qu'une fois par partie
 
   const MENU_SCENE = 'cancale';
-  const BUBBLES = ['Demat ! Prêt à tout trancher ?', 'Du beurre salé, vite !', 'Attention aux oursins !', 'Les crêpes n’attendent pas !', 'Range bien tes caisses !', 'Yec’hed mat !'];
+  const bubbles = () => MG.i18n.list('hub.bubble');            // les phrases de la mascotte à l'accueil
 
   /* ======================================================================
      Dessin dans des canvas du DOM
@@ -352,7 +353,7 @@
       cv.style.height = hh + 'px';
       cv._h = hh;
     });
-    $('#hub-bubble').textContent = U.pick(BUBBLES);
+    $('#hub-bubble').textContent = U.pick(bubbles());
   }
   function drawHubMascot(t) {
     const cv = $('#hub-mascot');
@@ -377,24 +378,24 @@
 
   /** les cartes de l'écran « niveaux » : les trois coiffes du jeu 1, ou les trois lieux des jeux 2, 3, 4 et 5 */
   const levelList = () => (gameId === 5 ? G5.places : gameId === 4 ? G4.places : gameId === 3 ? G3.places : gameId === 2 ? G2.places : MG.levels);
-  /** ce qui change d'un jeu à l'autre sur l'écran des niveaux : le titre, le but affiché sur chaque carte, et le lancement d'une partie */
+  /** ce qui change d'un jeu à l'autre sur l'écran des niveaux : les textes (« <lang>.levels.title / unit / rec » dans js/lang), le but affiché sur chaque carte, et le lancement d'une partie */
   const LEVEL_UI = {
-    1: { title: 'Choisis ta coiffe', goal: (lv) => lv.target, unit: 'objectif', play: (lv) => startLevel(lv) },
-    2: { title: 'Choisis ta crêperie', goal: (lv) => lv.galettes, unit: 'galettes', play: (lv) => startGalette(lv.round) },
-    3: { title: 'Choisis ton quai', goal: (lv) => lv.goal, unit: 'lignes', play: (lv) => startEmpil(lv.round) },
-    4: { title: 'Choisis ton défi', goal: (lv) => G4.labelOf(lv.goalE), unit: 'tuile', play: (lv) => startFusion(lv.round) },
-    5: { title: 'Choisis ta patinoire', goal: (lv) => lv.ends, unit: 'manches', rec: 'meilleure avance', fmt: (v) => '+' + v, play: (lv) => startCurling(lv.round) },
+    1: { lang: 'slice', goal: (lv) => lv.target, play: (lv) => startLevel(lv) },
+    2: { lang: 'galette', goal: (lv) => lv.galettes, play: (lv) => startGalette(lv.round) },
+    3: { lang: 'empil', goal: (lv) => lv.goal, play: (lv) => startEmpil(lv.round) },
+    4: { lang: 'fusion', goal: (lv) => G4.labelOf(lv.goalE), play: (lv) => startFusion(lv.round) },
+    5: { lang: 'curling', goal: (lv) => lv.ends, fmt: (v) => '+' + v, play: (lv) => startCurling(lv.round) },
   };
   /** Curl'Breizh : le bouton qui choisit l'adversaire, l'ordinateur ou un ami (à deux, on se passe la télécommande) */
   function refreshDuo() {
     const b = $('#btn-duo');
     if (!b) return;
-    b.textContent = progress.duo5 ? 'Adversaire : un ami' : 'Adversaire : l’ordinateur';
+    b.textContent = tr(progress.duo5 ? 'curling.duo.friend' : 'curling.duo.computer');
     b.setAttribute('aria-pressed', progress.duo5 ? 'true' : 'false');
   }
   function renderLevels() {
     const grid = $('#level-grid'), info = LEVEL_UI[gameId] || LEVEL_UI[1];
-    $('#levels-title').textContent = info.title;
+    $('#levels-title').textContent = tr(info.lang + '.levels.title');
     refreshDuo();
     grid.innerHTML = '';
     levelList().forEach((lv, i) => {
@@ -404,7 +405,7 @@
       card.setAttribute('role', 'button');
       card.tabIndex = 0;
       if (!locked && !grid.querySelector('[data-nav-default]')) card.setAttribute('data-nav-default', '');
-      card.setAttribute('aria-label', 'Niveau ' + lv.name + ', ' + lv.place + (locked ? ' (verrouillé)' : ''));
+      card.setAttribute('aria-label', tr(locked ? 'levels.cardLocked' : 'levels.card', { name: lv.name, place: lv.place }));
       card.innerHTML =
         '<div class="lv-visual"><canvas class="lv-art" aria-hidden="true"></canvas><div class="hat-wrap"><canvas class="hat" aria-hidden="true"></canvas></div></div>' +
         '<div class="lv-body">' +
@@ -412,8 +413,8 @@
         '<div class="lv-info">' +
         '<div class="lv-stars"><canvas></canvas><canvas></canvas><canvas></canvas></div>' +
         '<p class="lv-blurb">' + lv.blurb + '</p>' +
-        '<div class="lv-meta"><span><b>' + info.goal(lv) + '</b>' + info.unit + '</span><span><b>' + (levelBest(lv.id) ? (info.fmt ? info.fmt(levelBest(lv.id)) : levelBest(lv.id)) : '–') + '</b>' + (info.rec || 'record') + '</span></div>' +
-        (locked ? '<div class="lv-locked-note">Gagne la coiffe précédente</div>' : '<span class="btn lv-play">Jouer</span>') +
+        '<div class="lv-meta"><span><b>' + info.goal(lv) + '</b>' + tr(info.lang + '.levels.unit') + '</span><span><b>' + (levelBest(lv.id) ? (info.fmt ? info.fmt(levelBest(lv.id)) : levelBest(lv.id)) : '–') + '</b>' + tr(MG.i18n.has(info.lang + '.levels.rec') ? info.lang + '.levels.rec' : 'levels.record') + '</span></div>' +
+        (locked ? '<div class="lv-locked-note">' + tr('levels.locked') + '</div>' : '<span class="btn lv-play">' + tr('common.play') + '</span>') +
         '</div></div>';
       if (locked) {
         const lk = document.createElement('canvas');
@@ -497,11 +498,11 @@
     D.paintInto($('#hud-goalhat'), Math.round(1.25 * R), Math.round(1.7 * R), (ctx, w, h) => A.coiffe(ctx, w / 2, h - 1, h - 2, tier));
   }
   /** mode infini : « Étape 3 » (sur un petit écran, seulement le numéro : le mot est masqué par la feuille de style) */
-  const stageLabel = (n) => '<span class="lbl">Étape </span>' + n;
+  const stageLabel = (n) => '<span class="lbl">' + tr('hud.stage') + '</span>' + n;
   function setupHud(lv) {
     mood = 'normal';
     document.body.dataset.mode = lv.endless ? 'endless' : 'level';
-    $('#hud-hint').textContent = 'OK = pause';
+    $('#hud-hint').textContent = tr('hud.hintPause');
     $('#hud-score').textContent = '0';
     $('#hud-goalfill').style.width = '0%';
     if (lv.endless) $('#hud-goaltxt').innerHTML = stageLabel(1);
@@ -525,7 +526,7 @@
       $('#hud-goalfill').style.width = Math.min(100, (score / target) * 100) + '%';
     } else if (!recordShown && endlessBest > 0 && score > endlessBest) {      // mode infini : la barre est celle de l'étape ; ici, le record vient de tomber
       recordShown = true;
-      showBanner('Nouveau record !', 'Tu dépasses ' + endlessBest + ' points', 1500);
+      showBanner(tr('hud.record'), tr('hud.recordSub', { n: endlessBest }), 1500);
       MG.audio.star(2);
     }
   }
@@ -542,7 +543,7 @@
       if (lost && i === lives) c.className = 'lost';
       box.appendChild(c);
     }
-    box.setAttribute('aria-label', lives + ' vie' + (lives > 1 ? 's' : '') + ' restante' + (lives > 1 ? 's' : ''));
+    box.setAttribute('aria-label', trn('hud.lives', lives));
   }
   /** Curl'Breizh : les pierres de la manche dans l'ordre où elles seront lancées, rouges (les tiennes) et jaunes (l'adversaire) ; celles déjà lancées sont pâles ;
       sur un petit écran, une seule pierre (la prochaine) et « ×4 » pour celles qui restent */
@@ -563,7 +564,7 @@
         box.appendChild(c);
       }
     }
-    box.setAttribute('aria-label', left + ' pierre' + (left > 1 ? 's' : '') + ' à lancer dans la manche');
+    box.setAttribute('aria-label', trn('curling.hud.stonesAria', left));
   }
   /** les deux pierres du HUD, à côté des deux scores : rouge pour toi (ou le joueur 1), jaune pour l'adversaire */
   function paintTeamIcons() {
@@ -574,7 +575,7 @@
   function setupHud2(place) {
     mood = 'normal';
     document.body.dataset.mode = 'galette';
-    $('#hud-hint').textContent = 'OK = poivre';
+    $('#hud-hint').textContent = tr('galette.hud.hint');
     $('#hud-score').textContent = '0';
     $('#hud-goalfill').style.width = '0%';
     $('#hud-goaltxt').textContent = '0/0';
@@ -588,7 +589,7 @@
   function setPeppers(n, empty) {
     const box = $('#hud-peppers');
     $('#hud-pepper-n').textContent = '×' + n;
-    box.setAttribute('aria-label', 'Poivre : ' + n);
+    box.setAttribute('aria-label', tr('galette.hud.pepperAria', { n }));
     box.classList.toggle('low', n === 1);
     box.classList.toggle('none', n === 0);
     if (empty) { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
@@ -601,8 +602,8 @@
   function paintPepperIcons() {
     const R = rem(), drop = gameId === 3, undo = gameId === 4, curl = gameId === 5;
     const btn = $('#btn-pepper');
-    $('span', btn).textContent = curl ? 'Fixer' : undo ? 'Annuler' : drop ? 'Lâcher' : 'Poivre';          // (au curling, le moteur change ce mot selon l'étape : onAction)
-    btn.setAttribute('aria-label', curl ? 'Fixer la visée, puis lancer la pierre' : undo ? 'Annuler le dernier coup' : drop ? 'Lâcher la caisse' : 'Poivre');
+    $('span', btn).textContent = tr(curl ? 'curling.action.fix' : undo ? 'fusion.pad.label' : drop ? 'empil.pad.label' : 'galette.pad.label');          // (au curling, le moteur change ce mot selon l'étape : onAction)
+    btn.setAttribute('aria-label', tr(curl ? 'curling.pad.aria' : undo ? 'fusion.pad.aria' : drop ? 'empil.pad.aria' : 'galette.pad.aria'));
     [['#hud-pepper-icon', narrowHud() ? 1.8 : 2.5], ['#pad-pepper-icon', 2.7]].forEach(([sel, size]) => {
       const cv = $(sel);
       if (!cv) return;
@@ -648,7 +649,7 @@
       $('#hud-goaltxt').textContent = done + '/' + total;
     },
     onBanner(title, sub, ms) {
-      if (hintNext) { hintNext = false; sub = 'Plus grand en paysage !'; ms = Math.max(ms || 0, 2400); }
+      if (hintNext) { hintNext = false; sub = tr('galette.hud.landscape'); ms = Math.max(ms || 0, 2400); }
       showBanner(title, sub, ms);
     },
     onMood: (m, ms) => setMood(m, ms),
@@ -659,10 +660,10 @@
   function setupHud3(place) {
     mood = 'normal';
     document.body.dataset.mode = 'empil';
-    $('#hud-hint').textContent = 'OK = lâcher';
+    $('#hud-hint').textContent = tr('empil.hud.hint');
     $('#hud-score').textContent = '0';
     $('#hud-goalfill').style.width = '0%';
-    $('#hud-goaltxt').textContent = current3 && current3.endless ? 'Niv. 1' : '0/' + place.goal;
+    $('#hud-goaltxt').textContent = current3 && current3.endless ? tr('empil.hud.level', { n: 1 }) : '0/' + place.goal;
     paintGoalHat(place.tier);
     lastLives = 3;
     buildLives(3, 3, false);
@@ -674,7 +675,7 @@
       showScore(score);
       if (current3 && current3.endless && !recordShown && endlessBest > 0 && score > endlessBest) {      // mode infini : le record vient de tomber
         recordShown = true;
-        showBanner('Nouveau record !', 'Tu dépasses ' + endlessBest + ' points', 1500);
+        showBanner(tr('hud.record'), tr('hud.recordSub', { n: endlessBest }), 1500);
         MG.audio.star(2);
       }
     },
@@ -693,7 +694,7 @@
   function setupHud4(place) {
     mood = 'normal';
     document.body.dataset.mode = 'fusion';
-    $('#hud-hint').textContent = 'OK = annuler';
+    $('#hud-hint').textContent = tr('fusion.hud.hint');
     $('#hud-score').textContent = '0';
     $('#hud-goalfill').style.width = '0%';
     $('#hud-goaltxt').textContent = current4 && current4.endless ? '2' : '2/' + G4.labelOf(place.goalE);
@@ -708,7 +709,7 @@
       showScore(score);
       if (current4 && current4.endless && !recordShown && endlessBest > 0 && score > endlessBest) {      // mode infini : le record vient de tomber
         recordShown = true;
-        showBanner('Nouveau record !', 'Tu dépasses ' + endlessBest + ' points', 1500);
+        showBanner(tr('hud.record'), tr('hud.recordSub', { n: endlessBest }), 1500);
         MG.audio.star(2);
       }
     },
@@ -727,12 +728,12 @@
   function setupHud5(place, duo) {
     mood = 'normal';
     document.body.dataset.mode = 'curling';
-    $('#hud-hint').textContent = 'OK = fixer / lancer';
+    $('#hud-hint').textContent = tr('curling.hud.hint');
     $('#hud-score').textContent = '0';
     $('#hud-score2').textContent = '0';
-    $('#hud-rname').textContent = duo ? 'Joueur 2' : place.rival.name;
+    $('#hud-rname').textContent = duo ? tr('common.player2') : place.rival.name;
     $('#hud-goalfill').style.width = '0%';
-    $('#hud-goaltxt').innerHTML = '<span class="lbl">Manche </span>1/' + place.ends;
+    $('#hud-goaltxt').innerHTML = '<span class="lbl">' + tr('curling.hud.end') + '</span>1/' + place.ends;
     paintGoalHat(place.tier);
     order5 = []; thrown5 = 0; lastLives = 0;
     buildStones();
@@ -743,9 +744,9 @@
   const hooks5 = {
     onScore(a, b) { showScore(a); showScore(b, '#hud-score2'); },
     onMatch(info) {
-      $('#hud-goaltxt').innerHTML = '<span class="lbl">Manche </span>' + (info.extra ? '+' + (info.end - info.ends) : info.end + '/' + info.ends);
-      $('#hud-score').setAttribute('aria-label', info.names[0] + ' : ' + info.score[0] + ' point' + (info.score[0] > 1 ? 's' : ''));
-      $('#hud-score2').setAttribute('aria-label', info.names[1] + ' : ' + info.score[1] + ' point' + (info.score[1] > 1 ? 's' : ''));
+      $('#hud-goaltxt').innerHTML = '<span class="lbl">' + tr('curling.hud.end') + '</span>' + (info.extra ? '+' + (info.end - info.ends) : info.end + '/' + info.ends);
+      $('#hud-score').setAttribute('aria-label', trn('curling.hud.scoreAria', info.score[0], { name: info.names[0] }));
+      $('#hud-score2').setAttribute('aria-label', trn('curling.hud.scoreAria', info.score[1], { name: info.names[1] }));
     },
     onOrder(order, thrown) { order5 = order; thrown5 = thrown; lastLives = order.length - thrown; buildStones(); },
     onProgress(done, total) { $('#hud-goalfill').style.width = (total ? Math.min(100, (done / total) * 100) : 0) + '%'; },
@@ -811,7 +812,7 @@
       const f = files[id], li = document.createElement('li');
       li.className = 'credit'; li.tabIndex = 0; li.setAttribute('data-nav', '');
       const b = document.createElement('b'), who = document.createElement('span'), lic = document.createElement('small');
-      b.textContent = f.title; who.textContent = f.by; lic.textContent = f.lic;
+      b.textContent = f.title; who.textContent = MG.i18n.or('track.' + id + '.by', f.by); lic.textContent = f.lic;
       li.append(b, who, lic);
       ul.appendChild(li);
     });
@@ -829,16 +830,24 @@
       cell.className = 'carnet-cell' + (known ? '' : ' unknown');
       cell.tabIndex = 0;
       cell.setAttribute('data-nav', '');
-      cell.innerHTML = '<canvas></canvas><b>' + (known ? p.name : '???') + '</b><small>' + (known ? p.origin : 'Tranche-le pour le découvrir.') + '</small>';
+      cell.innerHTML = '<canvas></canvas><b>' + (known ? p.name : tr('carnet.unknown')) + '</b><small>' + (known ? p.origin : tr('carnet.hint')) + '</small>';
       grid.appendChild(cell);
       A.productInto($('canvas', cell), p.id, size, !known);
     });
-    $('#carnet-count').textContent = n + ' découvert' + (n > 1 ? 's' : '') + ' sur ' + all.length;
+    $('#carnet-count').textContent = trn('carnet.count', n, { total: all.length });
   }
 
   /* ======================================================================
      Résultat
      ====================================================================== */
+  /** « à Cancale », « de Saint-Malo », « au Mont-Saint-Michel » : le lieu n° idx (0, 1, 2) avec sa préposition (cas : 'at' ou 'of'), ou son nom seul */
+  const PLACE_IDS = ['cancale', 'stmalo', 'mont'];
+  const placeAt = (idx) => tr('common.place.' + PLACE_IDS[idx % PLACE_IDS.length] + '.at');
+  const placeOf = (idx) => tr('common.place.' + PLACE_IDS[idx % PLACE_IDS.length] + '.of');
+  /** la phrase du record, à la fin d'une partie infinie */
+  const recordLine = (fresh, prev, score) => tr(fresh ? 'result.prevRecord' : score > prev ? 'result.firstRecord' : 'result.recordIs', { n: prev });
+  /** une case de l'écran de fin : une valeur et son nom */
+  const statBox = (value, key) => '<div class="stat"><b>' + value + '</b><span>' + tr(key) + '</span></div>';
   const fmtTime = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   /** hauteur (en rem) de la coiffe de l'écran de fin : plus petite sur les écrans bas, étroits ou en portrait, pour que tout tienne */
   const resHatRem = () => (window.innerHeight < 560 ? 5.2 : window.matchMedia('(max-width: 760px), (max-aspect-ratio: 1/1)').matches ? 5.4 : 8);
@@ -851,18 +860,14 @@
     progress.endlessStage = Math.max(progress.endlessStage || 0, res.stage);
     save();
     const title = $('#res-title');
-    title.textContent = fresh ? 'Nouveau record\u00a0!' : 'Fin de partie';
+    title.textContent = tr(fresh ? 'result.record' : 'result.over');
     title.style.color = fresh ? '#ffc928' : '#fff1cf';
-    $('#res-sub').textContent = 'Étape ' + res.stage + ', ' + res.place + '. Rang : ' + res.rank + '. ' +
-      (fresh ? 'Ton ancien record était de ' + prev + '.' : res.score > prev ? 'Premier record enregistré !' : 'Record : ' + prev + ' points.');
+    $('#res-sub').textContent = tr('slice.result.endlessSub', { stage: res.stage, place: res.place, rank: res.rank }) + ' ' + recordLine(fresh, prev, res.score);
     const R = rem();
     const hh = Math.round(resHatRem() * R);
     D.paintInto($('#res-hat'), Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.tier, { t: 1 }));
     $('#res-stats').innerHTML =
-      '<div class="stat"><b>' + res.score + '</b><span>Score</span></div>' +
-      '<div class="stat"><b>' + res.stage + '</b><span>Étape</span></div>' +
-      '<div class="stat"><b>' + fmtTime(res.seconds) + '</b><span>Durée</span></div>' +
-      '<div class="stat"><b>×' + Math.max(res.bestCombo, 1) + '</b><span>Meilleur combo</span></div>';
+      statBox(res.score, 'result.stat.score') + statBox(res.stage, 'result.stat.stage') + statBox(fmtTime(res.seconds), 'result.stat.time') + statBox('×' + Math.max(res.bestCombo, 1), 'result.stat.combo');
     $('#btn-next').hidden = true;
     $('#btn-next').removeAttribute('data-nav-default');
     $('#btn-again').setAttribute('data-nav-default', '');
@@ -897,25 +902,22 @@
     }
     save();
     const lap = Math.floor((res.round - 1) / places.length);
-    $('#res-title').textContent = res.win ? 'Bravo\u00a0!' : 'Perdu\u00a0!';
+    $('#res-title').textContent = tr(res.win ? 'result.win' : 'result.lose');
     $('#res-title').style.color = res.win ? '#ffc928' : '#ff8a78';
     $('#res-sub').textContent = res.win
-      ? 'Toutes les galettes de ' + place.place + ' sont servies' + (res.stars === 3 ? ', sans une égratignure\u00a0!' : '\u00a0!') +
-        (fresh ? ' Nouveau record\u00a0!' : '') +
-        (idx === places.length - 1 ? ' Le tour de Bretagne reprend, en plus dur.' : '')
-      : res.items + ' morceau' + (res.items > 1 ? 'x' : '') + ' sur ' + res.total + ' posés à ' + place.place + '. Kenavo, mais pas pour longtemps\u00a0!';
+      ? tr(res.stars === 3 ? 'galette.result.winPerfect' : 'galette.result.win', { of: placeOf(idx) }) +
+        (fresh ? ' ' + tr('result.record') : '') +
+        (idx === places.length - 1 ? ' ' + tr('galette.result.nextLap') : '')
+      : trn('galette.result.lose', res.items, { total: res.total, at: placeAt(idx) }) + ' ' + tr('result.kenavo');
     const hh = Math.round(resHatRem() * rem());
     D.paintInto($('#res-hat'), Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.win ? place.tier : 'ghost', { t: 1 }));
     paintResultStars(res.stars);
     $('#res-stats').innerHTML =
-      '<div class="stat"><b>' + res.score + '</b><span>Score</span></div>' +
-      '<div class="stat"><b>' + res.items + '/' + res.total + '</b><span>Morceaux</span></div>' +
-      '<div class="stat"><b>' + res.crushed + '</b><span>Écrasés</span></div>' +
-      '<div class="stat"><b>' + fmtTime(res.seconds) + '</b><span>Durée</span></div>';
+      statBox(res.score, 'result.stat.score') + statBox(res.items + '/' + res.total, 'galette.stat.pieces') + statBox(res.crushed, 'galette.stat.crushed') + statBox(fmtTime(res.seconds), 'result.stat.time');
     $('#btn-next').hidden = !res.win;
     $('#btn-next').toggleAttribute('data-nav-default', res.win);
     $('#btn-again').toggleAttribute('data-nav-default', !res.win);
-    if (lap > 0 && res.win) $('#res-sub').textContent += ' (tour ' + (lap + 1) + ')';
+    if (lap > 0 && res.win) $('#res-sub').textContent += ' ' + tr('result.lap', { n: lap + 1 });
     openModal('result');
   }
 
@@ -933,22 +935,19 @@
     }
     save();
     const lap = Math.floor((res.round - 1) / places.length);
-    $('#res-title').textContent = res.win ? 'Bravo !' : 'Perdu !';
+    $('#res-title').textContent = tr(res.win ? 'result.win' : 'result.lose');
     $('#res-title').style.color = res.win ? '#ffc928' : '#ff8a78';
     $('#res-sub').textContent = res.win
-      ? 'Les ' + res.goal + ' lignes de ' + place.place + ' sont faites' + (res.stars === 3 ? ', sans qu’une coiffe s’envole !' : ' !') +
-        (fresh ? ' Nouveau record !' : '') +
-        (idx === places.length - 1 ? ' Le tour de Bretagne reprend, en plus vite.' : '')
-      : res.lines + ' ligne' + (res.lines > 1 ? 's' : '') + ' sur ' + res.goal + ' à ' + place.place + '. Kenavo, mais pas pour longtemps !';
-    if (lap > 0 && res.win) $('#res-sub').textContent += ' (tour ' + (lap + 1) + ')';
+      ? tr(res.stars === 3 ? 'empil.result.winPerfect' : 'empil.result.win', { goal: res.goal, of: placeOf(idx) }) +
+        (fresh ? ' ' + tr('result.record') : '') +
+        (idx === places.length - 1 ? ' ' + tr('empil.result.nextLap') : '')
+      : trn('empil.result.lose', res.lines, { goal: res.goal, at: placeAt(idx) }) + ' ' + tr('result.kenavo');
+    if (lap > 0 && res.win) $('#res-sub').textContent += ' ' + tr('result.lap', { n: lap + 1 });
     const hh = Math.round(resHatRem() * rem());
     D.paintInto($('#res-hat'), Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.win ? place.tier : 'ghost', { t: 1 }));
     paintResultStars(res.stars);
     $('#res-stats').innerHTML =
-      '<div class="stat"><b>' + res.score + '</b><span>Score</span></div>' +
-      '<div class="stat"><b>' + Math.min(res.lines, res.goal) + '/' + res.goal + '</b><span>Lignes</span></div>' +
-      '<div class="stat"><b>' + res.level + '</b><span>Niveau</span></div>' +
-      '<div class="stat"><b>' + fmtTime(res.seconds) + '</b><span>Durée</span></div>';
+      statBox(res.score, 'result.stat.score') + statBox(Math.min(res.lines, res.goal) + '/' + res.goal, 'empil.stat.lines') + statBox(res.level, 'empil.stat.level') + statBox(fmtTime(res.seconds), 'result.stat.time');
     $('#btn-next').hidden = !res.win;
     $('#btn-next').toggleAttribute('data-nav-default', res.win);
     $('#btn-again').toggleAttribute('data-nav-default', !res.win);
@@ -961,17 +960,13 @@
     progress.best[res.levelId] = Math.max(prev, res.score);
     save();
     const title = $('#res-title');
-    title.textContent = fresh ? 'Nouveau record !' : 'Fin de partie';
+    title.textContent = tr(fresh ? 'result.record' : 'result.over');
     title.style.color = fresh ? '#ffc928' : '#fff1cf';
-    $('#res-sub').textContent = 'Niveau ' + res.level + ', ' + res.lines + ' ligne' + (res.lines > 1 ? 's' : '') + ', ' + res.place + '. ' +
-      (fresh ? 'Ton ancien record était de ' + prev + '.' : res.score > prev ? 'Premier record enregistré !' : 'Record : ' + prev + ' points.');
+    $('#res-sub').textContent = trn('empil.result.endlessSub', res.lines, { level: res.level, place: res.place }) + ' ' + recordLine(fresh, prev, res.score);
     const hh = Math.round(resHatRem() * rem());
     D.paintInto($('#res-hat'), Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.tier, { t: 1 }));
     $('#res-stats').innerHTML =
-      '<div class="stat"><b>' + res.score + '</b><span>Score</span></div>' +
-      '<div class="stat"><b>' + res.lines + '</b><span>Lignes</span></div>' +
-      '<div class="stat"><b>' + res.level + '</b><span>Niveau</span></div>' +
-      '<div class="stat"><b>' + fmtTime(res.seconds) + '</b><span>Durée</span></div>';
+      statBox(res.score, 'result.stat.score') + statBox(res.lines, 'empil.stat.linesDone') + statBox(res.level, 'empil.stat.level') + statBox(fmtTime(res.seconds), 'result.stat.time');
     $('#btn-next').hidden = true;
     $('#btn-next').removeAttribute('data-nav-default');
     $('#btn-again').setAttribute('data-nav-default', '');
@@ -993,22 +988,19 @@
     }
     save();
     const lap = Math.floor((res.round - 1) / places.length), goal = G4.labelOf(res.goalE);
-    $('#res-title').textContent = res.win ? 'Bravo\u00a0!' : 'Perdu\u00a0!';
+    $('#res-title').textContent = tr(res.win ? 'result.win' : 'result.lose');
     $('#res-title').style.color = res.win ? '#ffc928' : '#ff8a78';
     $('#res-sub').textContent = res.win
-      ? place.place + '\u00a0: la tuile ' + goal + ' est à toi' + (res.stars === 3 ? ', sans toucher à une coiffe\u00a0!' : '\u00a0!') +
-        (fresh ? ' Nouveau record\u00a0!' : '') +
-        (idx === places.length - 1 ? ' Le tour de Bretagne reprend, sur un plateau plus serré.' : '')
-      : 'Plus de place sur le plateau\u00a0: ta plus grosse tuile valait ' + G4.labelOf(res.bestE) + ', il fallait ' + goal + '. Kenavo, mais pas pour longtemps\u00a0!';
-    if (lap > 0 && res.win) $('#res-sub').textContent += ' (tour ' + (lap + 1) + ')';
+      ? tr(res.stars === 3 ? 'fusion.result.winPerfect' : 'fusion.result.win', { place: place.place, tile: goal }) +
+        (fresh ? ' ' + tr('result.record') : '') +
+        (idx === places.length - 1 ? ' ' + tr('fusion.result.nextLap') : '')
+      : tr('fusion.result.lose', { best: G4.labelOf(res.bestE), tile: goal }) + ' ' + tr('result.kenavo');
+    if (lap > 0 && res.win) $('#res-sub').textContent += ' ' + tr('result.lap', { n: lap + 1 });
     const hh = Math.round(resHatRem() * rem());
     D.paintInto($('#res-hat'), Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.win ? place.tier : 'ghost', { t: 1 }));
     paintResultStars(res.stars);
     $('#res-stats').innerHTML =
-      '<div class="stat"><b>' + res.score + '</b><span>Score</span></div>' +
-      '<div class="stat"><b>' + res.moves + '</b><span>Coups</span></div>' +
-      '<div class="stat"><b>' + G4.labelOf(res.bestE) + '</b><span>Tuile</span></div>' +
-      '<div class="stat"><b>' + fmtTime(res.seconds) + '</b><span>Durée</span></div>';
+      statBox(res.score, 'result.stat.score') + statBox(res.moves, 'fusion.stat.moves') + statBox(G4.labelOf(res.bestE), 'fusion.stat.tile') + statBox(fmtTime(res.seconds), 'result.stat.time');
     $('#btn-next').hidden = !res.win;
     $('#btn-next').toggleAttribute('data-nav-default', res.win);
     $('#btn-again').toggleAttribute('data-nav-default', !res.win);
@@ -1021,17 +1013,13 @@
     progress.best[res.levelId] = Math.max(prev, res.score);
     save();
     const title = $('#res-title');
-    title.textContent = fresh ? 'Nouveau record\u00a0!' : 'Fin de partie';
+    title.textContent = tr(fresh ? 'result.record' : 'result.over');
     title.style.color = fresh ? '#ffc928' : '#fff1cf';
-    $('#res-sub').textContent = 'Tuile ' + G4.labelOf(res.bestE) + ', ' + res.moves + ' coup' + (res.moves > 1 ? 's' : '') + ', ' + res.place + '. ' +
-      (fresh ? 'Ton ancien record était de ' + prev + '.' : res.score > prev ? 'Premier record enregistré !' : 'Record : ' + prev + ' points.');
+    $('#res-sub').textContent = trn('fusion.result.endlessSub', res.moves, { tile: G4.labelOf(res.bestE), place: res.place }) + ' ' + recordLine(fresh, prev, res.score);
     const hh = Math.round(resHatRem() * rem());
     D.paintInto($('#res-hat'), Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.tier, { t: 1 }));
     $('#res-stats').innerHTML =
-      '<div class="stat"><b>' + res.score + '</b><span>Score</span></div>' +
-      '<div class="stat"><b>' + res.moves + '</b><span>Coups</span></div>' +
-      '<div class="stat"><b>' + G4.labelOf(res.bestE) + '</b><span>Tuile</span></div>' +
-      '<div class="stat"><b>' + fmtTime(res.seconds) + '</b><span>Durée</span></div>';
+      statBox(res.score, 'result.stat.score') + statBox(res.moves, 'fusion.stat.moves') + statBox(G4.labelOf(res.bestE), 'fusion.stat.tile') + statBox(fmtTime(res.seconds), 'result.stat.time');
     $('#btn-next').hidden = true;
     $('#btn-next').removeAttribute('data-nav-default');
     $('#btn-again').setAttribute('data-nav-default', '');
@@ -1053,15 +1041,16 @@
     }
     const more = solo && res.win && res.stars < 3 ? res.starGoals[res.stars - 1] - res.margin : 0;           // les points d'avance qui manquent pour l'étoile suivante
     let title, sub, color = '#ffc928';
-    if (res.draw) { title = 'Égalité\u00a0!'; color = '#fff1cf'; sub = res.you + ' partout, même après les manches décisives. ' + (solo ? 'Revanche\u00a0?' : 'Quelle partie\u00a0!'); }
-    else if (!solo) { title = nm[res.winner] + ' gagne\u00a0!'; sub = res.you + ' à ' + res.opp + ' à ' + place.place + '. Bravo à tous les deux\u00a0!'; }
+    const at = placeAt(idx);
+    if (res.draw) { title = tr('curling.result.draw'); color = '#fff1cf'; sub = tr('curling.result.drawSub', { n: res.you }) + ' ' + tr(solo ? 'curling.result.drawSolo' : 'curling.result.drawDuo'); }
+    else if (!solo) { title = tr('curling.result.duoWins', { name: nm[res.winner] }); sub = tr('curling.result.duoSub', { a: res.you, b: res.opp, at }); }
     else if (res.win) {
-      title = 'Victoire\u00a0!';
-      sub = 'Tu bats ' + rv + ' ' + res.you + ' à ' + res.opp + ' à ' + place.place + (res.stars === 3 ? ', et avec brio\u00a0!' : '.') +
-        (res.stars < 3 ? ' Encore ' + more + ' point' + (more > 1 ? 's' : '') + ' d’avance pour la ' + (res.stars + 1) + 'e étoile.' : '') +
-        (fresh ? ' Nouveau record\u00a0!' : '') + (idx === places.length - 1 ? ' Le tour de Bretagne reprend, en plus dur.' : '');
-    } else { title = 'Défaite\u00a0!'; color = '#ff8a78'; sub = rv + ' l’emporte ' + res.opp + ' à ' + res.you + '. Kenavo, mais pas pour longtemps\u00a0!'; }
-    if (lap > 0 && solo && res.win) sub += ' (tour ' + (lap + 1) + ')';
+      title = tr('curling.result.win');
+      sub = tr('curling.result.winSub', { rival: rv, a: res.you, b: res.opp, at }) +
+        (res.stars === 3 ? ' ' + tr('curling.result.brio') : ' ' + trn('curling.result.more', more, { rank: tr('curling.result.rank.' + (res.stars + 1)) })) +
+        (fresh ? ' ' + tr('result.record') : '') + (idx === places.length - 1 ? ' ' + tr('curling.result.nextLap') : '');
+    } else { title = tr('curling.result.lose'); color = '#ff8a78'; sub = tr('curling.result.loseSub', { rival: rv, a: res.opp, b: res.you }) + ' ' + tr('result.kenavo'); }
+    if (lap > 0 && solo && res.win) sub += ' ' + tr('result.lap', { n: lap + 1 });
     $('#res-title').textContent = title;
     $('#res-title').style.color = color;
     $('#res-sub').textContent = sub;
@@ -1073,15 +1062,13 @@
     let head = '<th></th>';
     for (let e = 0; e < cols; e++) head += '<th>' + (e >= res.ends ? '+' : e + 1) + '</th>';
     const row = (tm) => {
-      let r = '<th><i class="dot t' + tm + '"></i>' + (solo && tm === 0 ? 'Toi' : nm[tm]) + '</th>';
+      let r = '<th><i class="dot t' + tm + '"></i>' + (solo && tm === 0 ? tr('curling.you') : nm[tm]) + '</th>';
       for (let e = 0; e < cols; e++) r += cell(res.card[tm][e], res.card[tm][e] > 0);
       return '<tr class="' + (res.winner === tm ? 'won' : '') + '">' + r + '<td class="tot">' + (tm ? res.opp : res.you) + '</td></tr>';
     };
     $('#res-stats').innerHTML =
-      '<table class="board" aria-label="Score de chaque manche"><thead><tr>' + head + '<th>Total</th></tr></thead><tbody>' + row(0) + row(1) + '</tbody></table>' +
-      '<div class="stat"><b>' + (res.margin > 0 ? '+' : '') + res.margin + '</b><span>Avance</span></div>' +
-      '<div class="stat"><b>' + res.takeouts + '</b><span>Chassées</span></div>' +
-      '<div class="stat"><b>' + fmtTime(res.seconds) + '</b><span>Durée</span></div>';
+      '<table class="board" aria-label="' + tr('curling.result.boardAria') + '"><thead><tr>' + head + '<th>' + tr('curling.result.total') + '</th></tr></thead><tbody>' + row(0) + row(1) + '</tbody></table>' +
+      statBox((res.margin > 0 ? '+' : '') + res.margin, 'curling.result.margin') + statBox(res.takeouts, 'curling.result.takeouts') + statBox(fmtTime(res.seconds), 'result.stat.time');
     $('#btn-next').hidden = !(solo && res.win);
     $('#btn-next').toggleAttribute('data-nav-default', solo && res.win);
     $('#btn-again').toggleAttribute('data-nav-default', !(solo && res.win));
@@ -1105,21 +1092,19 @@
     }
     save();
 
-    $('#res-title').textContent = res.win ? 'Bravo\u00a0!' : 'Raté\u00a0!';
+    $('#res-title').textContent = tr(res.win ? 'result.win' : 'slice.result.missed');
     $('#res-title').style.color = res.win ? '#ffc928' : '#ff8a78';
     const ordinal = lv.name.toLowerCase();
     $('#res-sub').textContent = res.win
-      ? (res.stars === 3 ? 'Sans une égratignure ! La coiffe ' + ordinal + ' est à toi.' : 'La coiffe ' + ordinal + ' est à toi, ' + lv.place + ' n’a plus de secret pour toi.')
-      : 'Il te manquait ' + Math.max(1, res.target - res.score) + ' point' + (res.target - res.score > 1 ? 's' : '') + ' pour la coiffe ' + ordinal + '. Kenavo, mais pas pour longtemps !';
+      ? tr(res.stars === 3 ? 'slice.result.winPerfect' : 'slice.result.win', { tier: ordinal, place: lv.place })
+      : trn('slice.result.lose', Math.max(1, res.target - res.score), { tier: ordinal }) + ' ' + tr('result.kenavo');
     const R = rem();
     const hat = $('#res-hat');
     const hh = Math.round(resHatRem() * R);
     D.paintInto(hat, Math.round(hh * 0.72), hh, (ctx, w, h) => A.coiffe(ctx, w / 2, h - 4, h - 8, res.win ? lv.tier : 'ghost', { t: 1 }));
     paintResultStars(res.stars);
     $('#res-stats').innerHTML =
-      '<div class="stat"><b>' + res.score + '</b><span>Score</span></div>' +
-      '<div class="stat"><b>' + res.sliced + '</b><span>Tranchés</span></div>' +
-      '<div class="stat"><b>×' + Math.max(res.bestCombo, 1) + '</b><span>Meilleur combo</span></div>';
+      statBox(res.score, 'result.stat.score') + statBox(res.sliced, 'slice.stat.sliced') + statBox('×' + Math.max(res.bestCombo, 1), 'result.stat.combo');
     $('#btn-next').hidden = !(res.win && next);
     $('#btn-next').toggleAttribute('data-nav-default', !$('#btn-next').hidden);
     $('#btn-again').toggleAttribute('data-nav-default', $('#btn-next').hidden);
@@ -1430,6 +1415,7 @@
      Initialisation
      ====================================================================== */
   function init() {
+    MG.i18n.apply(document);                                  // les textes de la page (data-i18n) viennent de js/lang/<langue>/*.js
     game = new MG.SliceGame($('#stage'), {
       onScore: setScore,
       onLives(lives, max, lost) { lastLives = lives; buildLives(lives, max, lost); },
@@ -1490,11 +1476,11 @@
     $('#btn-unlock').addEventListener('click', () => {
       progress.unlockAll = !progress.unlockAll;
       save();
-      $('#btn-unlock').textContent = progress.unlockAll ? 'Reverrouiller' : 'Tout débloquer';
+      $('#btn-unlock').textContent = tr(progress.unlockAll ? 'unlock.off' : 'unlock.on');
       MG.audio.ui();
       renderLevels();
     });
-    $('#btn-unlock').textContent = progress.unlockAll ? 'Reverrouiller' : 'Tout débloquer';
+    $('#btn-unlock').textContent = tr(progress.unlockAll ? 'unlock.off' : 'unlock.on');
     // jeu
     $('#btn-pause').addEventListener('click', () => { MG.audio.ui(); pause(); });
     $('#btn-resume').addEventListener('click', () => { MG.audio.ui(); resume(); });

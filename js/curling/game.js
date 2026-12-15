@@ -12,6 +12,7 @@
   'use strict';
   const MG = window.MG;
   const C = MG.curling, A = C.ai, T = C.art, U = MG.util, D = MG.draw, TAU = U.TAU, INK = D.INK;
+  const tr = MG.t, trn = MG.tn;                             // les textes viennent de js/lang/<langue>/curling.js
   const { G, CFG, DEG, TEE } = C;
   const sfx = (name, a, b, c) => { const au = MG.audio; if (au && au[name]) au[name](a, b, c); };
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -49,7 +50,6 @@
     if (cur) lines.push(cur);
     return lines;
   }
-  const plural = (n, one, many) => n + ' ' + (n > 1 ? many || one + 's' : one);
 
   class CurlingGame {
     constructor(host, hooks) {
@@ -58,7 +58,7 @@
       this.isCurling = true;
       this.mode = 'idle'; this.paused = false; this.endSent = false; this.endT = 0;
       this.lv = null; this.run = null; this.round = 1; this.scene = 'cancale';
-      this.duo = false; this.names = ['Micheline', 'Yannig']; this.looks = ['micheline', 'yannig'];
+      this.duo = false; this.names = [tr('common.micheline'), tr('curling.rival.yannig.name')]; this.looks = ['micheline', 'yannig'];
       this.turn = 0; this.human = true; this.rng = Math.random;
       this.thinker = null; this.plan = null; this.exec = null; this.sweeper = null; this.thinkMin = 1; this.fast = false;
       this.aims = [0, 0]; this.endRes = null; this.tallyIds = null; this.tallyRing = null; this.draw = false;
@@ -96,7 +96,7 @@
       this.lv = lv; this.round = lv.round; this.scene = lv.scene;
       this.host.setScene(lv.scene);
       this.duo = !!opts.duo;
-      this.names = this.duo ? ['Joueur 1', 'Joueur 2'] : ['Micheline', rv.name];
+      this.names = this.duo ? [tr('common.player1'), tr('common.player2')] : [tr('common.micheline'), rv.name];
       this.looks = this.duo ? ['micheline', 'yannig'] : ['micheline', rv.id];
       this.run = new C.Match(lv, this.duo ? 1 : 0);                 // la lanceuse a la dernière pierre de la première manche (à deux : le joueur 2)
       this.t = 0; this.time = 0; this.bt = 0; this.gt = 0;
@@ -115,7 +115,7 @@
       this._emit('onOrder', this.run.order.slice(), 0);
       this._progress();
       this._action();
-      this._emit('onBanner', lv.place, this.duo ? 'Joueur 1 contre Joueur 2' : 'Toi contre ' + rv.name + ', ' + rv.title, 1700);
+      this._emit('onBanner', lv.place, this.duo ? tr('curling.banner.versus', { a: this.names[0], b: this.names[1] }) : tr('curling.banner.versusRival', { name: rv.name, title: rv.title }), 1700);
       this._emit('onMood', 'normal', 700);
       sfx('tick');
     }
@@ -130,7 +130,8 @@
     /** le texte du bouton d'action tactile suit l'étape : Fixer la visée, Lancer, Brosse… ; pendant le tour de l'adversaire, Accélérer */
     _action() {
       const ph = this.phase, ai = !this.human && FAST_PHASES[ph];
-      this._emit('onAction', ai ? 'Accélérer' : ph === 'power' ? 'Lancer' : ph === 'aim' || this.mode === 'ready' ? 'Fixer' : ph === 'slide' ? 'Brosse' : ph === 'result' || ph === 'tally' ? 'Suite' : 'OK');
+      const key = ai ? 'fast' : ph === 'power' ? 'throw' : ph === 'aim' || this.mode === 'ready' ? 'fix' : ph === 'slide' ? 'brush' : ph === 'result' || ph === 'tally' ? 'next' : 'ok';
+      this._emit('onAction', tr('curling.action.' + key));
     }
     /** l'interface a retracé le bouton (l'écran a changé de taille) : on lui redonne son mot */
     refreshAction() { this._action(); }
@@ -212,8 +213,8 @@
       ctx.clearRect(0, 0, W, H);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (lay.mode === 'wide') {
-        T.drawPanel(ctx, lay.left.x, lay.left.y, lay.left.w, lay.left.h, lay.c, 'SOUFFLE');
-        T.drawPanel(ctx, lay.right.x, lay.right.y, lay.right.w, lay.right.h, lay.c, 'INTENSITÉ');
+        T.drawPanel(ctx, lay.left.x, lay.left.y, lay.left.w, lay.left.h, lay.c, tr('curling.panel.breath'));
+        T.drawPanel(ctx, lay.right.x, lay.right.y, lay.right.w, lay.right.h, lay.c, tr('curling.panel.power'));
       } else {
         const S = lay.strip, r = lay.c * 1.1;
         D.roundRect(ctx, S.x, S.y + 4, S.w, S.h, r); ctx.fillStyle = INK; ctx.fill();
@@ -287,13 +288,14 @@
     /** l'adversaire réfléchit : il essaie des tirs sur une copie de la glace (en morceaux, pour que le jeu continue d'être dessiné) */
     _beginThink() {
       this.phase = 'think'; this.phaseT = 0;
-      this.thinker = new A.Thinker(this.run.sim, this.lv, this.turn, this.lv.rival.skill, this.rng);
+      this.skill = C.skillAt(this.lv, this.run.end);                       // son niveau à cette manche : il s'échauffe au fil de la partie
+      this.thinker = new A.Thinker(this.run.sim, this.lv, this.turn, this.skill, this.rng);
       this.thinkMin = THINK_MIN + this.rng() * THINK_VAR;
       this._action();
     }
     /** il a choisi : il se place, montre où il vise (la cible), et son tir part avec les erreurs de son niveau */
     _aiAim() {
-      const sk = this.lv.rival.skill;
+      const sk = this.skill;
       this.plan = this.thinker.plan;
       this.exec = A.execute(this.plan, sk, this.rng);
       this.locked = this.exec.a; this.reach = this.exec.s;
@@ -302,7 +304,7 @@
     }
     _aiThrow() {
       this.gnow = 0;
-      this.sweeper = new A.Sweeper(this.plan, this.turn, A.brushParams(this.lv.rival.skill.brush), this.rng);
+      this.sweeper = new A.Sweeper(this.plan, this.turn, A.brushParams(this.skill.brush), this.rng);
       this.phase = 'lunge'; this.phaseT = 0;
       this._action();
       sfx('clock');
@@ -396,20 +398,21 @@
     _judge(last) {
       const t = last.takes, tm = last.team, ld = last.lead;
       let title, color = '#ffffff', good = false, bad = false;
-      if (last.out === 'short') { title = 'Trop courte !'; color = '#ff8a78'; bad = true; }
-      else if (last.out === 'side') { title = 'Dans la bande !'; color = '#ff8a78'; bad = true; }
-      else if (last.out === 'back') { title = 'Trop longue !'; color = '#ff8a78'; bad = true; }
-      else if (last.ring === 0) { title = 'Bouton !'; color = '#ffd34d'; good = true; }
-      else if (last.ring === 1) { title = 'Cercle rouge !'; color = '#ffb09f'; good = true; }
-      else if (last.ring === 2) { title = 'Cercle blanc'; }
-      else if (last.ring === 3) { title = 'Cercle bleu'; color = '#bcd7ff'; }
-      else if (last.house) { title = 'Au bord de la maison'; color = '#e6ecf8'; }
-      else { title = 'Hors de la maison'; color = '#cfd8ea'; }
-      if (t.opp > 0) { title = t.opp > 1 ? t.opp + ' pierres chassées !' : 'Pierre chassée !'; color = '#ffd34d'; good = true; bad = false; }
-      else if (t.own > 0) { title = 'Pierre perdue !'; color = '#ff8a78'; good = false; bad = true; }
+      if (last.out === 'short') { title = tr('curling.verdict.short'); color = '#ff8a78'; bad = true; }
+      else if (last.out === 'side') { title = tr('curling.verdict.side'); color = '#ff8a78'; bad = true; }
+      else if (last.out === 'back') { title = tr('curling.verdict.back'); color = '#ff8a78'; bad = true; }
+      else if (last.ring === 0) { title = tr('curling.verdict.button'); color = '#ffd34d'; good = true; }
+      else if (last.ring === 1) { title = tr('curling.verdict.red'); color = '#ffb09f'; good = true; }
+      else if (last.ring === 2) { title = tr('curling.verdict.white'); }
+      else if (last.ring === 3) { title = tr('curling.verdict.blue'); color = '#bcd7ff'; }
+      else if (last.house) { title = tr('curling.verdict.edge'); color = '#e6ecf8'; }
+      else { title = tr('curling.verdict.outside'); color = '#cfd8ea'; }
+      if (t.opp > 0) { title = trn('curling.verdict.takeout', t.opp); color = '#ffd34d'; good = true; bad = false; }
+      else if (t.own > 0) { title = tr('curling.verdict.lost'); color = '#ff8a78'; good = false; bad = true; }
       let sub;
-      if (ld.team < 0) sub = 'Maison vide';
-      else sub = (this.duo ? this.names[ld.team] + ' mène' : ld.team === 0 ? 'Tu mènes' : this.names[1] + ' mène') + ' · ' + plural(ld.pts, 'point');
+      if (ld.team < 0) sub = tr('curling.verdict.empty');
+      else if (this.duo || ld.team === 1) sub = trn('curling.verdict.leadName', ld.pts, { name: this.names[ld.team] });
+      else sub = trn('curling.verdict.leadYou', ld.pts);
       // la réaction de Micheline : contente d'un bon tir de son camp, ou d'une bêtise de l'adversaire
       let mood = 'happy';
       if (this._isHuman(tm)) mood = good ? 'wow' : bad ? 'ouch' : 'happy';
@@ -435,11 +438,11 @@
       this._emit('onMatch', this._info());
       let title, mood = 'normal', good = false;
       const nm = this.names;
-      if (res.team < 0) title = 'Manche nulle';
-      else if (this.duo) title = nm[res.team] + ' marque ' + res.pts;
-      else if (res.team === 0) { title = 'Tu marques ' + res.pts + ' !'; good = true; mood = 'wow'; }
-      else { title = nm[1] + ' marque ' + res.pts; mood = 'ouch'; }
-      const sub = (this.duo ? nm[0] : 'Toi') + ' ' + sc[0] + ' – ' + sc[1] + ' ' + nm[1];
+      if (res.team < 0) title = tr('curling.tally.none');
+      else if (this.duo) title = tr('curling.tally.name', { n: res.pts, name: nm[res.team] });
+      else if (res.team === 0) { title = tr('curling.tally.you', { n: res.pts }); good = true; mood = 'wow'; }
+      else { title = tr('curling.tally.name', { n: res.pts, name: nm[1] }); mood = 'ouch'; }
+      const sub = tr('curling.tally.score', { left: this.duo ? nm[0] : tr('curling.you'), a: sc[0], b: sc[1], right: nm[1] });
       this._text(0, TEE + 2.35, 0.4, title, good ? '#ffd34d' : res.team < 0 ? '#e6ecf8' : '#ffffff', 1.5, TALLY_HOLD - 0.3);
       this._text(0, TEE + 2.35, 0.4, sub, '#ffffff', 0.7, TALLY_HOLD - 0.3, 1.5);           // posé juste sous le titre, quel que soit le cadrage
       this._emit('onMood', mood, 1500);
@@ -455,8 +458,9 @@
       this.parts.length = 0;
       this._emit('onMatch', this._info());
       this._emit('onOrder', run.order.slice(), 0);
-      const hm = run.hammer, last = this.duo ? this.names[hm] : hm === 0 ? 'Tu' : this.names[1];
-      this._emit('onBanner', run.extra ? 'Manche décisive' : 'Manche ' + run.end, last + (hm === 0 && !this.duo ? ' lances' : ' lance') + ' en dernier', 1500);
+      const hm = run.hammer;
+      this._emit('onBanner', run.extra ? tr('curling.banner.decisive') : tr('curling.banner.end', { n: run.end }),
+        hm === 0 && !this.duo ? tr('curling.banner.lastYou') : tr('curling.banner.lastName', { name: this.names[hm] }), 1500);
       this._startTurn();
     }
     _endMatch() {
@@ -465,27 +469,27 @@
       this.mode = win ? 'won' : 'lost'; this.phase = 'end'; this.endT = win ? END_WIN : END_LOSE; this.draw = draw;
       this.fast = false;
       this._action();
-      const th = this.thr, nm = this.names, txt = sc[0] + ' – ' + sc[1];
+      const th = this.thr, nm = this.names, txt = tr('curling.banner.score', { a: sc[0], b: sc[1] }), vs = tr('curling.banner.scoreVs', { a: sc[0], b: sc[1], name: nm[1] });
       th.enter = 1; th.side = w === 1 ? 1 : -1; th.look = this.looks[w === 1 ? 1 : 0];
       this.moodT = 9; th.cheerT = 0; th.sadT = 0;
       if (draw) {
-        this._emit('onBanner', 'Égalité !', txt, 2200);
+        this._emit('onBanner', tr('curling.banner.draw'), txt, 2200);
         this._emit('onMood', 'happy', 1800);
         sfx('star', 1);
       } else if (this.duo) {
-        this._emit('onBanner', nm[w] + ' gagne !', txt, 2400);
+        this._emit('onBanner', tr('curling.banner.wins', { name: nm[w] }), txt, 2400);
         this._emit('onMood', 'wow', 2400);
         th.cheerT = 1;
         for (let i = 0; i < 5; i++) this._confetti(rand(-1.6, 1.6), rand(TEE - 3, TEE + 1.5), 12);
         sfx('win');
       } else if (win) {
-        this._emit('onBanner', 'Victoire !', txt + ' contre ' + nm[1], 2400);
+        this._emit('onBanner', tr('curling.banner.win'), vs, 2400);
         this._emit('onMood', 'wow', 2400);
         th.cheerT = 1;
         for (let i = 0; i < 5; i++) this._confetti(rand(-1.6, 1.6), rand(TEE - 3, TEE + 1.5), 12);
         sfx('win');
       } else {
-        this._emit('onBanner', 'Défaite…', txt + ' contre ' + nm[1], 2200);
+        this._emit('onBanner', tr('curling.banner.lose'), vs, 2200);
         this._emit('onMood', 'ouch', 1800);
         th.cheerT = 1;                                                 // c'est l'adversaire qui saute de joie
         sfx('lose');
@@ -524,7 +528,7 @@
       this._updateFx(dt);
       if (this.mode === 'ready') {
         this.readyT -= dt;
-        if (this.readyT <= 0) { this.mode = 'play'; this._startTurn(); this._emit('onBanner', 'C’est parti !', '', 700); sfx('go'); }
+        if (this.readyT <= 0) { this.mode = 'play'; this._startTurn(); this._emit('onBanner', tr('common.go'), '', 700); sfx('go'); }
       } else if (this.mode === 'play') {
         this.time += real;
         this.phaseT += dt;
@@ -772,9 +776,9 @@
       const ph = this.phase, tg = this.lay.tag, run = this.run;
       if (!(ph === 'think' || ph === 'aiaim' || ph === 'aim' || ph === 'power' || ph === 'lunge' || ph === 'slide')) return;
       const team = this.turn, nm = this.names[team], solo = !this.duo;
-      let text = this.duo ? nm.toUpperCase() : team === 0 ? 'À TOI' : 'AU TOUR DE ' + nm.toUpperCase();
-      if (run.leftOf(team) === 1 && run.hammer === team) text += ' · DERNIÈRE PIERRE';
-      else if (solo && team === 0 && run.leftOf(0) === 1) text += ' · DERNIÈRE PIERRE';
+      const last = run.leftOf(team) === 1 && (run.hammer === team || (solo && team === 0));          // sa dernière pierre de la manche
+      const key = this.duo ? 'curling.turn.name' : team === 0 ? 'curling.turn.you' : 'curling.turn.rival';
+      const text = tr(key + (last ? 'Last' : ''), { name: nm.toUpperCase() });
       T.drawTag(ctx, tg.x, tg.y, text, team, tg.size, tg.maxW);
     }
 
@@ -833,7 +837,8 @@
       const S = lay.stam;
       T.drawStamina(ctx, S.x, S.y, S.w, S.h, { v: sim.stamina, l: slideOn ? sim.bl : 0, r: slideOn ? sim.br : 0, active: slideOn && mine });
       if (lay.mode === 'wide') {
-        T.text(ctx, 'BROSSAGE', S.label.x, S.label.y, T.fitText(ctx, 'BROSSAGE', c * 0.72, lay.right.w * 0.8), '#2457b3', 'center', true);
+        const sweepLabel = tr('curling.panel.sweep');
+        T.text(ctx, sweepLabel, S.label.x, S.label.y, T.fitText(ctx, sweepLabel, c * 0.72, lay.right.w * 0.8), '#2457b3', 'center', true);
         if (lay.tip) this._drawTip(ctx);
         if (lay.board) this._drawBoard(ctx);
       }
@@ -843,32 +848,32 @@
     }
     _hintItems() {
       const touch = document.body.classList.contains('touch') && !document.body.classList.contains('kb');
-      const ok = (label) => '[' + (touch ? label : 'OK') + ']';
+      const ok = (key) => '[' + (touch ? tr('curling.action.' + key) : tr('curling.action.ok')) + ']';
       const ph = this.phase;
       if (this.human) {
-        if (ph === 'aim') return ['<', '>', 'viser', ok('Fixer')];
-        if (ph === 'power') return [ok('Lancer'), 'v', 'revenir'];
-        if (ph === 'slide') return ['<', '>', 'guider', '^', 'pousser'];
+        if (ph === 'aim') return ['<', '>', tr('curling.hint.aim'), ok('fix')];
+        if (ph === 'power') return [ok('throw'), 'v', tr('curling.hint.back')];
+        if (ph === 'slide') return ['<', '>', tr('curling.hint.guide'), '^', tr('curling.hint.push')];
         return null;
       }
-      if (ph === 'think') return [this.names[1] + ' réfléchit…'];
-      if (ph === 'slide') return touch ? ['Tiens', ok('Accélérer')] : [ok('OK'), 'tenu : accélérer'];
+      if (ph === 'think') return [tr('curling.hint.thinks', { name: this.names[1] })];
+      if (ph === 'slide') return touch ? [tr('curling.hint.hold'), ok('fast')] : [ok('ok'), tr('curling.hint.holdFast')];
       return null;
     }
     /** les conseils du cadran de gauche : du plus long au plus court, on prend le premier qui tient */
     _tipTexts() {
       const ph = this.phase;
       if (this.mode !== 'play') return [];
-      if (ph === 'tally') return ['Seule l’équipe la plus proche du bouton marque : un point par pierre mieux placée que la meilleure de l’autre.', 'La plus proche du bouton marque.'];
+      if (ph === 'tally') return [tr('curling.tip.tally'), tr('curling.tip.tallyShort')];
       if (this.human) {
-        if (ph === 'aim') return ['Pointe vers la maison. La ligne suit ton souffle : fixe-la quand l’aiguille est au vert !', 'Fixe la visée quand l’aiguille est au vert !'];
-        if (ph === 'power') return ['Arrête la jauge dans le vert : plus il est foncé, plus la pierre est près du bouton.', 'Arrête la jauge dans le vert !'];
-        if (ph === 'lunge' || ph === 'slide') return ['Brosse devant la pierre : ← à gauche, → à droite, ↑ pour l’allonger. Attention à l’endurance !', 'Brosse : ← → pour guider, ↑ pour pousser !'];
+        if (ph === 'aim') return [tr('curling.tip.aim'), tr('curling.tip.aimShort')];
+        if (ph === 'power') return [tr('curling.tip.power'), tr('curling.tip.powerShort')];
+        if (ph === 'lunge' || ph === 'slide') return [tr('curling.tip.brush'), tr('curling.tip.brushShort')];
         if (ph === 'result' && this.verdict) return [this.verdict.sub || this.verdict.title];
         return [];
       }
-      if (ph === 'think' || ph === 'aiaim') return [this.names[1] + ' choisit son tir : le rond jaune sur la glace, c’est là qu’il vise.', this.names[1] + ' réfléchit…'];
-      if (ph === 'lunge' || ph === 'slide') return ['Tu ne peux pas brosser sa pierre. Tiens OK pour accélérer.', 'OK tenu : accélérer.'];
+      if (ph === 'think' || ph === 'aiaim') return [tr('curling.tip.rival', { name: this.names[1] }), tr('curling.hint.thinks', { name: this.names[1] })];
+      if (ph === 'lunge' || ph === 'slide') return [tr('curling.tip.watch'), tr('curling.tip.watchShort')];
       if (ph === 'result' && this.verdict) return [this.verdict.sub || this.verdict.title];
       return [];
     }
@@ -884,7 +889,8 @@
       const b = this.lay.board, run = this.run, lv = this.lv, c = this.lay.c, rh = b.rowH, card = run.card;
       const cols = Math.max(lv.ends, run.end), lw = rh * 1.05, tw = rh * 1.3;
       const cw = Math.min(rh * 1.05, (b.w - lw - tw) / cols), total = lw + cols * cw + tw, x0 = b.x + (b.w - total) / 2, y0 = b.y;
-      T.text(ctx, 'SCORE', this.lay.left.x + this.lay.left.w / 2, y0 - rh * 0.5 - c * 0.2, T.fitText(ctx, 'SCORE', c * 0.66, this.lay.left.w * 0.85), '#2457b3', 'center', true);
+      const scoreLabel = tr('curling.panel.score');
+      T.text(ctx, scoreLabel, this.lay.left.x + this.lay.left.w / 2, y0 - rh * 0.5 - c * 0.2, T.fitText(ctx, scoreLabel, c * 0.66, this.lay.left.w * 0.85), '#2457b3', 'center', true);
       const cell = (x, y, w, fill, dash) => {
         D.roundRect(ctx, x + 1.5, y + 1.5, w - 3, rh - 3, rh * 0.2); ctx.fillStyle = fill; ctx.fill();
         ctx.lineWidth = Math.max(1.4, rh * 0.06); ctx.strokeStyle = INK; ctx.setLineDash(dash ? [rh * 0.15, rh * 0.15] : []); ctx.stroke(); ctx.setLineDash([]);
@@ -896,7 +902,7 @@
         T.text(ctx, extra ? '+' : String(e + 1), x + cw / 2, y0 + rh * 0.54, fs * 0.9, '#14295a', 'center', true);
       }
       cell(x0 + lw + cols * cw, y0, tw, '#14295a', false);
-      T.text(ctx, 'TOT', x0 + lw + cols * cw + tw / 2, y0 + rh * 0.54, fs * 0.78, '#fffdf6', 'center', true);
+      T.text(ctx, tr('curling.panel.total'), x0 + lw + cols * cw + tw / 2, y0 + rh * 0.54, fs * 0.78, '#fffdf6', 'center', true);
       for (let tm = 0; tm < 2; tm++) {
         const y = y0 + rh * (tm + 1), col = T.TEAM[tm];
         D.circle(ctx, x0 + lw / 2, y + rh / 2, rh * 0.34); ctx.fillStyle = col.cap; ctx.fill(); ctx.lineWidth = Math.max(1.4, rh * 0.07); ctx.strokeStyle = INK; ctx.stroke();

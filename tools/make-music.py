@@ -130,8 +130,10 @@ def js(s):
 
 
 def write_tracks_js(have, lists):
-    files = ',\n'.join('    %s: { src: %s, title: %s, sub: %s, by: %s, lic: %s, page: %s, gain: %s }' % (
-        js(tid), js('music/' + tid + '.mp3'), js(t['title']), js(t['sub']), js(t.get('by', t['author'])), js(t.get('lic', t['licence'])),
+    # « sub » (l'instrument) et « by » (les auteurs et leur rôle) sont des textes affichés : ils vivent dans js/lang/<langue>/music.js (clés track.<id>.sub et track.<id>.by),
+    # pas dans ce fichier (tools/check-lang.js vérifie que chaque piste en a un)
+    files = ',\n'.join('    %s: { src: %s, title: %s, lic: %s, page: %s, gain: %s }' % (
+        js(tid), js('music/' + tid + '.mp3'), js(t['title']), js(t.get('lic', t['licence'])),
         js(t['page']), js(t.get('gain', 1))) for tid, t in have.items())
     ls = ',\n'.join('    %s: %s' % (k, js(v)) for k, v in lists.items())
     with open(os.path.join(ROOT, 'js', 'core', 'tracks.js'), 'w', encoding='utf-8') as f:
