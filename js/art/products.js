@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
+  const tr = MG.t;                                  // les noms et les origines viennent de js/lang/<langue>/products.js
   const D = MG.draw, U = MG.util, TAU = U.TAU, INK = D.INK;
 
   /* ================= CHOU-FLEUR ================= */
@@ -753,27 +754,27 @@
 
   /* ================= REGISTRE ================= */
   const L = [
-    { id: 'chou', name: 'Chou-fleur', origin: 'Roscoff et Saint-Pol-de-Léon : la « Ceinture dorée » bretonne.', pts: 1, juice: '#fff1c4', flesh: '#fffbe8', snd: 'soft', hit: 0.96, draw: chou },
-    { id: 'beurre', name: 'Beurre salé', origin: 'Pays de franc-salé : ici, le beurre se sale sans complexe.', pts: 1, juice: '#ffd84a', flesh: '#fff3a8', snd: 'soft', hit: 1.0, draw: beurre },
-    { id: 'huitre', name: 'Huître', origin: 'Cancale, Belon, Quiberon : la mer au bout de la fourchette.', pts: 2, juice: '#bcd9ea', flesh: '#eef6f9', snd: 'wet', hit: 0.96, draw: huitre },
-    { id: 'artichaut', name: 'Artichaut', origin: 'Le « Camus de Bretagne », star des légumes du Léon.', pts: 1, juice: '#a8d96a', flesh: '#e0efa6', snd: 'crisp', hit: 0.94, draw: artichaut },
-    { id: 'oignon', name: 'Oignon rosé', origin: 'Oignon rosé de Roscoff AOP, vendu jadis à vélo par les « Johnnies ».', pts: 1, juice: '#eaa4cb', flesh: '#fbe3ef', snd: 'crisp', hit: 0.94, draw: oignon },
-    { id: 'crepes', name: 'Crêpes', origin: 'Au froment ou au blé noir, avec du beurre salé, évidemment.', pts: 1, juice: '#f7cf7c', flesh: '#fbe2ac', snd: 'soft', hit: 1.0, draw: crepes },
-    { id: 'kouign', name: 'Kouign-amann', origin: '« Gâteau au beurre » en breton, né à Douarnenez.', pts: 2, juice: '#e0a043', flesh: '#fbd58a', snd: 'soft', hit: 0.96, draw: (c) => kouign(c, false) },
-    { id: 'fraise', name: 'Fraise de Plougastel', origin: 'La presqu’île de Plougastel-Daoulas cultive la fraise depuis le XVIIIᵉ siècle.', pts: 1, juice: '#ff5468', flesh: '#ffb3bb', snd: 'wet', hit: 0.96, draw: fraise },
-    { id: 'pomme', name: 'Pomme à cidre', origin: 'Cornouaille, Fouesnant : le cidre breton se boit en bolée.', pts: 1, juice: '#e9e57e', flesh: '#fffbd0', snd: 'crisp', hit: 0.98, draw: pomme },
-    { id: 'sardine', name: 'Sardine', origin: 'Douarnenez, Concarneau, Quiberon : les conserveries ont fait sa gloire.', pts: 1, juice: '#b2d0e2', flesh: '#ffc2b4', snd: 'wet', hit: 1.0, draw: sardine },
-    { id: 'tourteau', name: 'Tourteau', origin: 'Le crabe des côtes bretonnes, pêché au casier.', pts: 2, juice: '#ff7b5c', flesh: '#fff1dc', snd: 'crisp', hit: 1.02, draw: tourteau },
-    { id: 'coquille', name: 'Coquille Saint-Jacques', origin: 'Baie de Saint-Brieuc : pêche réglementée d’octobre à mai.', pts: 2, juice: '#f8dcc8', flesh: '#fff4ea', snd: 'wet', hit: 1.0, draw: coquille },
-    { id: 'moule', name: 'Moule de bouchot', origin: 'Baie du Mont-Saint-Michel : élevées sur des pieux de bois, elles ont leur AOP.', pts: 1, juice: '#ffa24a', flesh: '#ffd9a0', snd: 'wet', hit: 1.0, draw: moule },
-    { id: 'omelette', name: 'Omelette de la Mère Poulard', origin: 'Mont-Saint-Michel : battue au fouet et cuite dans une poêle en cuivre.', pts: 2, juice: '#ffd23a', flesh: '#fff0a0', snd: 'soft', hit: 1.02, draw: omelette },
+    { id: 'chou', name: tr('product.chou.name'), origin: tr('product.chou.origin'), pts: 1, juice: '#fff1c4', flesh: '#fffbe8', snd: 'soft', hit: 0.96, draw: chou },
+    { id: 'beurre', name: tr('product.beurre.name'), origin: tr('product.beurre.origin'), pts: 1, juice: '#ffd84a', flesh: '#fff3a8', snd: 'soft', hit: 1.0, draw: beurre },
+    { id: 'huitre', name: tr('product.huitre.name'), origin: tr('product.huitre.origin'), pts: 2, juice: '#bcd9ea', flesh: '#eef6f9', snd: 'wet', hit: 0.96, draw: huitre },
+    { id: 'artichaut', name: tr('product.artichaut.name'), origin: tr('product.artichaut.origin'), pts: 1, juice: '#a8d96a', flesh: '#e0efa6', snd: 'crisp', hit: 0.94, draw: artichaut },
+    { id: 'oignon', name: tr('product.oignon.name'), origin: tr('product.oignon.origin'), pts: 1, juice: '#eaa4cb', flesh: '#fbe3ef', snd: 'crisp', hit: 0.94, draw: oignon },
+    { id: 'crepes', name: tr('product.crepes.name'), origin: tr('product.crepes.origin'), pts: 1, juice: '#f7cf7c', flesh: '#fbe2ac', snd: 'soft', hit: 1.0, draw: crepes },
+    { id: 'kouign', name: tr('product.kouign.name'), origin: tr('product.kouign.origin'), pts: 2, juice: '#e0a043', flesh: '#fbd58a', snd: 'soft', hit: 0.96, draw: (c) => kouign(c, false) },
+    { id: 'fraise', name: tr('product.fraise.name'), origin: tr('product.fraise.origin'), pts: 1, juice: '#ff5468', flesh: '#ffb3bb', snd: 'wet', hit: 0.96, draw: fraise },
+    { id: 'pomme', name: tr('product.pomme.name'), origin: tr('product.pomme.origin'), pts: 1, juice: '#e9e57e', flesh: '#fffbd0', snd: 'crisp', hit: 0.98, draw: pomme },
+    { id: 'sardine', name: tr('product.sardine.name'), origin: tr('product.sardine.origin'), pts: 1, juice: '#b2d0e2', flesh: '#ffc2b4', snd: 'wet', hit: 1.0, draw: sardine },
+    { id: 'tourteau', name: tr('product.tourteau.name'), origin: tr('product.tourteau.origin'), pts: 2, juice: '#ff7b5c', flesh: '#fff1dc', snd: 'crisp', hit: 1.02, draw: tourteau },
+    { id: 'coquille', name: tr('product.coquille.name'), origin: tr('product.coquille.origin'), pts: 2, juice: '#f8dcc8', flesh: '#fff4ea', snd: 'wet', hit: 1.0, draw: coquille },
+    { id: 'moule', name: tr('product.moule.name'), origin: tr('product.moule.origin'), pts: 1, juice: '#ffa24a', flesh: '#ffd9a0', snd: 'wet', hit: 1.0, draw: moule },
+    { id: 'omelette', name: tr('product.omelette.name'), origin: tr('product.omelette.origin'), pts: 2, juice: '#ffd23a', flesh: '#fff0a0', snd: 'soft', hit: 1.02, draw: omelette },
   ];
   L.forEach((p) => { p.kind = 'product'; });
 
   const SPECIAL = [
-    { id: 'oursin', name: 'Oursin', kind: 'hazard', origin: 'Attention, ça pique ! Ne tranche jamais un oursin.', pts: 0, juice: '#7b3fa8', flesh: '#c9a4ea', snd: 'bomb', hit: 0.98, draw: oursin },
-    { id: 'bolee', name: 'Bolée de cidre', kind: 'power', power: 'slow', origin: 'Une gorgée de cidre et la marée ralentit.', pts: 3, juice: '#f5c04a', flesh: '#fff3c9', snd: 'wet', hit: 1.05, draw: bolee, aura: '#58c8ff' },
-    { id: 'kouign_or', name: 'Kouign-amann doré', kind: 'power', power: 'frenzy', origin: 'Le gâteau d’or lance le fest-noz !', pts: 3, juice: '#ffd23a', flesh: '#fff0a0', snd: 'soft', hit: 1.05, draw: (c) => kouign(c, true), aura: '#ffd23a' },
+    { id: 'oursin', name: tr('product.oursin.name'), kind: 'hazard', origin: tr('product.oursin.origin'), pts: 0, juice: '#7b3fa8', flesh: '#c9a4ea', snd: 'bomb', hit: 0.98, draw: oursin },
+    { id: 'bolee', name: tr('product.bolee.name'), kind: 'power', power: 'slow', origin: tr('product.bolee.origin'), pts: 3, juice: '#f5c04a', flesh: '#fff3c9', snd: 'wet', hit: 1.05, draw: bolee, aura: '#58c8ff' },
+    { id: 'kouign_or', name: tr('product.kouign_or.name'), kind: 'power', power: 'frenzy', origin: tr('product.kouign_or.origin'), pts: 3, juice: '#ffd23a', flesh: '#fff0a0', snd: 'soft', hit: 1.05, draw: (c) => kouign(c, true), aura: '#ffd23a' },
   ];
 
   const ALL = L.concat(SPECIAL);

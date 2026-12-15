@@ -18,7 +18,8 @@ const vm = require('vm');
 
 const sandbox = { window: { MG: {} }, console };
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'fusion', 'levels.js'), 'utf8'), sandbox, { filename: 'levels.js' });
+// les textes (js/core/i18n.js + js/lang/fr) se chargent avant les règles : levels.js en lit les noms et les descriptions
+for (const f of ['core/i18n.js', 'lang/fr/common.js', 'lang/fr/fusion.js', 'fusion/levels.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), sandbox, { filename: f });
 const F = sandbox.window.MG.fusion;
 
 const RUNS = +process.env.RUNS || 12;

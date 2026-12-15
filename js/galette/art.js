@@ -4,6 +4,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
+  const tr = MG.t;                                   // les textes viennent de js/lang/<langue>/galette.js
   const D = MG.draw, U = MG.util, TAU = U.TAU, INK = D.INK;
   const G = (MG.galette = MG.galette || {});
   const T = (G.art = { u: 0, dpr: 1, sprites: {} });
@@ -25,9 +26,9 @@
      Palettes des trois lieux (planchers et échelles)
      ====================================================================== */
   T.THEMES = {
-    cancale: { top: '#e7b571', top2: '#c78a47', front: '#9a6532', front2: '#6e4320', seam: 'rgba(70,38,12,.5)', rail: '#d9a458', rail2: '#a8702f', rung: '#ecc489', veil: 'rgba(16,36,86,.30)', name: 'les tables à huîtres' },
-    stmalo: { top: '#d6dce6', top2: '#a9b3c3', front: '#7c889b', front2: '#555f72', seam: 'rgba(40,52,80,.5)', rail: '#c8a06a', rail2: '#8d6a3a', rung: '#e4c590', veil: 'rgba(14,30,72,.32)', name: 'les remparts' },
-    mont: { top: '#f1dea6', top2: '#cdb06d', front: '#a58648', front2: '#745a2a', seam: 'rgba(84,60,20,.5)', rail: '#d7b06a', rail2: '#9c7434', rung: '#efd196', veil: 'rgba(20,24,70,.34)', name: 'le rocher' },
+    cancale: { top: '#e7b571', top2: '#c78a47', front: '#9a6532', front2: '#6e4320', seam: 'rgba(70,38,12,.5)', rail: '#d9a458', rail2: '#a8702f', rung: '#ecc489', veil: 'rgba(16,36,86,.30)', name: tr('galette.theme.cancale') },
+    stmalo: { top: '#d6dce6', top2: '#a9b3c3', front: '#7c889b', front2: '#555f72', seam: 'rgba(40,52,80,.5)', rail: '#c8a06a', rail2: '#8d6a3a', rung: '#e4c590', veil: 'rgba(14,30,72,.32)', name: tr('galette.theme.stmalo') },
+    mont: { top: '#f1dea6', top2: '#cdb06d', front: '#a58648', front2: '#745a2a', seam: 'rgba(84,60,20,.5)', rail: '#d7b06a', rail2: '#9c7434', rung: '#efd196', veil: 'rgba(20,24,70,.34)', name: tr('galette.theme.mont') },
   };
 
   /* ======================================================================

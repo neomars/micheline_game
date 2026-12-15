@@ -4,6 +4,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
+  const tr = MG.t;                                   // les textes viennent de js/lang/<langue>/empil.js
   const D = MG.draw, U = MG.util, TAU = U.TAU, INK = D.INK;
   const E = (MG.empil = MG.empil || {});
   const T = (E.art = { c: 0, dpr: 1, sprites: null });
@@ -12,13 +13,13 @@
 
   /* une couleur par pièce : le nom dit le produit du port qu'elle transporte */
   T.COLORS = {
-    I: { base: '#1fb6cf', light: '#92f0fb', dark: '#09708a', name: 'Sardines' },
-    O: { base: '#ffc928', light: '#fff3a0', dark: '#d58f00', name: 'Beurre salé' },
-    T: { base: '#c452b4', light: '#f8aeed', dark: '#86267e', name: 'Oignons rosés' },
-    S: { base: '#3fbf55', light: '#aaf29c', dark: '#1d7d36', name: 'Algues' },
-    Z: { base: '#e23b2e', light: '#ff9d8c', dark: '#9c2018', name: 'Homards' },
-    J: { base: '#2f6fe0', light: '#94bbff', dark: '#173d98', name: 'Faïence' },
-    L: { base: '#ff8a1f', light: '#ffc680', dark: '#bf5606', name: 'Kouign-amann' },
+    I: { base: '#1fb6cf', light: '#92f0fb', dark: '#09708a', name: tr('empil.piece.I') },
+    O: { base: '#ffc928', light: '#fff3a0', dark: '#d58f00', name: tr('empil.piece.O') },
+    T: { base: '#c452b4', light: '#f8aeed', dark: '#86267e', name: tr('empil.piece.T') },
+    S: { base: '#3fbf55', light: '#aaf29c', dark: '#1d7d36', name: tr('empil.piece.S') },
+    Z: { base: '#e23b2e', light: '#ff9d8c', dark: '#9c2018', name: tr('empil.piece.Z') },
+    J: { base: '#2f6fe0', light: '#94bbff', dark: '#173d98', name: tr('empil.piece.J') },
+    L: { base: '#ff8a1f', light: '#ffc680', dark: '#bf5606', name: tr('empil.piece.L') },
   };
   /* les trois lieux : le voile sombre posé sur le décor, le fond du puits */
   T.THEMES = {

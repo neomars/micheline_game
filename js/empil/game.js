@@ -5,13 +5,14 @@
 (function () {
   'use strict';
   const MG = window.MG;
+  const tr = MG.t, trn = MG.tn;                                   // les textes viennent de js/lang/<langue>/empil.js
   const E = MG.empil, T = E.art, U = MG.util, D = MG.draw, TAU = U.TAU, INK = D.INK;
   const { COLS, ROWS, HID, TYPES, CFG } = E;
   const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3;
   const sfx = (name, a, b) => { const au = MG.audio; if (au && au[name]) au[name](a, b); };
   const rand = (a, b) => a + Math.random() * (b - a);
   const pickOf = (arr) => arr[(Math.random() * arr.length) | 0];
-  const LABELS = ['', 'Simple', 'Double', 'Triple', 'Kouign-amann !'];
+  const LABELS = ['', tr('empil.game.single'), tr('empil.game.double'), tr('empil.game.triple'), tr('empil.game.quad')];
 
   /* mise en page, en côtés de case : rails, planche, guirlande autour du puits, et les panneaux à côté */
   const RAIL = 0.5, BASE = 0.55, TOPPAD = 1.15;
@@ -21,7 +22,7 @@
     { id: 'mid', left: 0, right: 4.5, gap: 0.55, previews: 3, boxes: ['level', 'lines', 'combo'] },       // tout dans une colonne à droite
     { id: 'tight', left: 0, right: 3.5, gap: 0.45, previews: 2, boxes: ['level', 'lines'] },              // petit écran : colonne étroite
   ];
-  const BOX_LABEL = { level: 'NIVEAU', lines: 'LIGNES', combo: 'SÉRIE' };
+  const BOX_LABEL = { level: tr('empil.panel.level'), lines: tr('empil.panel.lines'), combo: tr('empil.panel.chain') };
 
   class EmpilGame {
     constructor(host, hooks) {
@@ -72,7 +73,7 @@
       this._emit('onScore', 0);
       this._emit('onLives', this.lives, this.maxLives, false);
       this._progress();
-      this._emit('onBanner', this.endless ? 'Mode infini' : lv.name, this.endless ? 'Tiens le plus longtemps possible' : lv.place + ' · ' + lv.goal + ' lignes', 1300);
+      this._emit('onBanner', this.endless ? tr('common.endless.name') : lv.name, this.endless ? tr('empil.game.endlessSub') : tr('empil.game.goalSub', { place: lv.place, goal: lv.goal }), 1300);
       this._emit('onMood', 'normal', 700);
       sfx('tick');
     }
@@ -81,7 +82,7 @@
 
     /** barre du HUD : lignes faites sur le but ; en mode infini, avancée vers le niveau suivant */
     _progress() {
-      if (this.endless) this._emit('onProgress', this.lines % CFG.linesPerLevel, CFG.linesPerLevel, 'Niv. ' + this.level);
+      if (this.endless) this._emit('onProgress', this.lines % CFG.linesPerLevel, CFG.linesPerLevel, tr('empil.hud.level', { n: this.level }));
       else this._emit('onProgress', Math.min(this.lines, this.lv.goal), this.lv.goal, Math.min(this.lines, this.lv.goal) + '/' + this.lv.goal);
     }
 
@@ -133,7 +134,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const c = this.c, np = this.nextPanel;
       T.drawWell(ctx, this.wx, this.wy, c, this.scene);
-      T.drawPanel(ctx, np.x, np.y, np.w, np.h, c, 'SUIVANTE');
+      T.drawPanel(ctx, np.x, np.y, np.w, np.h, c, tr('empil.panel.next'));
       this.boxes.forEach((b) => T.drawStatBox(ctx, b.x, b.y, b.w, b.h, c, b.label));
     }
 
@@ -277,7 +278,7 @@
       this.danger += ((this.board.height() >= ROWS - 5 && this.mode === 'play' ? 1 : 0) - this.danger) * Math.min(1, dt * 5);
       if (this.mode === 'ready') {
         this.readyT -= dt;
-        if (this.readyT <= 0) { this.mode = 'play'; this.waitT = 0; this._emit('onBanner', 'C’est parti !', '', 700); sfx('go'); }
+        if (this.readyT <= 0) { this.mode = 'play'; this.waitT = 0; this._emit('onBanner', tr('common.go'), '', 700); sfx('go'); }
       } else if (this.mode === 'play') {
         this._updatePlay(dt);
       } else if (this.mode === 'dying') {
@@ -369,9 +370,9 @@
       if (n === 4) this.fours++;
       this.clearRows = rows.slice(); this.clearT = this.clearTotal = CFG.clearTime;
       const mid = (rows[0] + rows[n - 1]) / 2 + 0.5;
-      this._text(COLS / 2, mid - 0.2, LABELS[n] + (b2b ? ' ×1,5' : ''), n === 4 ? '#ffd34d' : '#ffffff', n === 4 ? 1.15 : 0.95, 1.25);
+      this._text(COLS / 2, mid - 0.2, LABELS[n] + (b2b ? tr('empil.game.b2b') : ''), n === 4 ? '#ffd34d' : '#ffffff', n === 4 ? 1.15 : 0.95, 1.25);
       this._text(COLS / 2, mid + 0.95, '+' + pts, '#ffd34d', 0.8, 1.1);
-      if (this.chain >= 2) this._text(COLS / 2, mid + 1.8, 'Série ×' + this.chain, '#8fe9f5', 0.7, 1.1);
+      if (this.chain >= 2) this._text(COLS / 2, mid + 1.8, tr('empil.game.chain', { n: this.chain }), '#8fe9f5', 0.7, 1.1);
       this._burstRows(rows);
       this.shake = Math.max(this.shake, n === 4 ? 0.6 : n === 3 ? 0.34 : 0.14);
       sfx('tclear', n);
@@ -389,7 +390,7 @@
       this.waitT = CFG.spawnDelay;
     }
     _levelUp() {
-      this._text(COLS / 2, 5.5, 'Niveau ' + this.level + ' !', '#8fe9f5', 1.1, 1.6);
+      this._text(COLS / 2, 5.5, tr('empil.game.levelUp', { n: this.level }), '#8fe9f5', 1.1, 1.6);
       sfx('tlevel');
       if (this.endless) this._zoneChange();
     }
@@ -401,7 +402,7 @@
       this.host.setScene(p.scene);
       this._buildStatic();
       this._emit('onTier', p.tier, p.scene, this.level);
-      this._emit('onBanner', p.place, 'Niveau ' + this.level, 1300);
+      this._emit('onBanner', p.place, tr('empil.game.level', { n: this.level }), 1300);
     }
 
     /* ---------- débordement : une coiffe s'envole ---------- */
@@ -413,13 +414,13 @@
       this._emit('onLives', this.lives, this.maxLives, true);
       this._emit('onMood', 'ouch', 1400);
       sfx('hurt');
-      this._emit('onBanner', this.lives > 0 ? 'Le puits déborde !' : 'Perdu !', this.lives > 0 ? 'Une coiffe de moins…' : 'Les caisses ont gagné', 1400);
+      this._emit('onBanner', tr(this.lives > 0 ? 'empil.game.overflow' : 'result.lose'), tr(this.lives > 0 ? 'empil.game.overflowSub' : 'empil.game.lostSub'), 1400);
     }
     _afterDeath() {
       if (this.lives <= 0) { this.mode = 'lost'; this.endT = 0.9; this.cur = null; sfx('lose'); return; }
       this._sweep();
       this.board.clear(); this.cur = null; this.chain = 0; this.b2b = false; this.waitT = 0.5; this.mode = 'play';
-      this._emit('onBanner', 'On y retourne !', this.lives + (this.lives > 1 ? ' coiffes restantes' : ' coiffe restante'), 900);
+      this._emit('onBanner', tr('common.retry'), trn('empil.game.hatsLeft', this.lives), 900);
       this._emit('onMood', 'normal', 600);
     }
     _win() {
@@ -427,7 +428,7 @@
       this.bonus = 500 * this.lives;
       this.score += this.bonus;
       this._emit('onScore', this.score);
-      this._emit('onBanner', 'Bravo !', 'Toutes les caisses sont rangées', 2200);
+      this._emit('onBanner', tr('result.win'), tr('empil.game.winSub'), 2200);
       this._emit('onMood', 'wow', 2400);
       for (let i = 0; i < 6; i++) this._confetti(rand(1, COLS - 1), rand(4, ROWS - 4));
       sfx('win');

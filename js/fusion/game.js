@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
+  const tr = MG.t;                                   // les textes viennent de js/lang/<langue>/fusion.js
   const F = MG.fusion, T = F.art, U = MG.util, D = MG.draw, TAU = U.TAU, INK = D.INK;
   const { UP, RIGHT, DOWN, LEFT, CFG, MAXE } = F;
   const sfx = (name, a, b) => { const au = MG.audio; if (au && au[name]) au[name](a, b); };
@@ -30,8 +31,8 @@
   /* mise en page, en côtés de case : cadre et guirlande du plateau, colonne de statistiques à gauche, « chaîne » des tuiles à droite ou dessous */
   const FR = 0.34, GARLAND = 1.0, GAP = 0.55;
   const LEFT_W = 3.2, SIDE_W = 4.0, HEAD = 1.05, PAD = 0.3, IGAP = 0.1, BOX_H = 1.8, BOX_GAP = 0.4, ROW_BOX_H = 1.5;
-  const BOX_LABEL = { score: 'SCORE', moves: 'COUPS', undo: 'ANNULER' };
-  const CHAIN_TITLE = 'LA CHAÎNE';
+  const BOX_LABEL = { score: tr('fusion.panel.score'), moves: tr('fusion.panel.moves'), undo: tr('fusion.panel.undo') };
+  const CHAIN_TITLE = tr('fusion.panel.chain');
 
   class FusionGame {
     constructor(host, hooks) {
@@ -78,7 +79,7 @@
       this._emit('onScore', 0);
       this._emit('onLives', this.run.lives, this.run.maxLives, false);
       this._progress();
-      this._emit('onBanner', this.endless ? 'Mode infini' : lv.name, this.endless ? 'Va le plus loin possible' : lv.place + ' · tuile ' + F.labelOf(lv.goalE), 1300);
+      this._emit('onBanner', this.endless ? tr('common.endless.name') : lv.name, this.endless ? tr('fusion.game.endlessSub') : tr('fusion.game.goalSub', { place: lv.place, tile: F.labelOf(lv.goalE) }), 1300);
       this._emit('onMood', 'normal', 700);
       sfx('tick');
     }
@@ -236,13 +237,13 @@
       const run = this.run;
       if (!run || this.mode !== 'play' || this.paused) return false;
       if (!auto && this.pending) return false;
-      if (!run.canUndo()) { if (!auto) this._nope(-1, run.lives <= 0 ? 'Plus de coiffe !' : 'Rien à annuler'); return false; }
+      if (!run.canUndo()) { if (!auto) this._nope(-1, tr(run.lives <= 0 ? 'fusion.game.noHat' : 'fusion.game.nothing')); return false; }
       this._settle();
       run.undo();
       this.pending = null; this.holdT = 0;
       this.anim = { t: 0, hit: true, undo: true, m: null };
       this.flashT = 0.3; this.shake = Math.max(this.shake, 0.2);
-      this._text(this.n / 2, this.n / 2, auto ? 'Une coiffe te sauve !' : 'Coup annulé', '#ffd34d', 0.8, 1.3);
+      this._text(this.n / 2, this.n / 2, tr(auto ? 'fusion.game.saved' : 'fusion.game.undone'), '#ffd34d', 0.8, 1.3);
       this._emit('onScore', run.score);
       this._emit('onLives', run.lives, run.maxLives, true);
       this._emit('onMood', 'ouch', 900);
@@ -281,7 +282,7 @@
       this.danger += (danger - this.danger) * Math.min(1, dt * 5);
       if (this.mode === 'ready') {
         this.readyT -= dt;
-        if (this.readyT <= 0) { this.mode = 'play'; this._emit('onBanner', 'C’est parti !', '', 700); sfx('go'); }
+        if (this.readyT <= 0) { this.mode = 'play'; this._emit('onBanner', tr('common.go'), '', 700); sfx('go'); }
       } else if (this.mode === 'play') {
         this.time += dt;
         this._updateAnim(dt);
@@ -348,7 +349,7 @@
       const lv = this.lv, zoned = this.endless && this._zoneCheck();         // mode infini : un autre lieu s'annonce déjà par sa bannière
       if (e >= 9) {
         const isGoal = !this.endless && e >= lv.goalE;
-        if (!isGoal) this._emit('onBanner', F.nameOf(e) + ' !', 'Tuile ' + F.labelOf(e), 1500);
+        if (!isGoal) this._emit('onBanner', tr('fusion.game.reached', { name: F.nameOf(e) }), tr('fusion.game.tile', { tile: F.labelOf(e) }), 1500);
         this._emit('onMood', 'wow', 1200);
         for (let i = 0; i < 4; i++) this._confetti(rand(0.5, this.n - 0.5), rand(0.5, this.n - 0.5));
         sfx('fbest', e);
@@ -365,11 +366,11 @@
       this.host.setScene(p.scene);
       this._buildStatic();
       this._emit('onTier', p.tier, p.scene, run.best);
-      this._emit('onBanner', p.place, 'Tuile ' + F.labelOf(run.best), 1500);
+      this._emit('onBanner', p.place, tr('fusion.game.tile', { tile: F.labelOf(run.best) }), 1500);
       if (run.lives < run.maxLives) {
         run.lives++;
         this._emit('onLives', run.lives, run.maxLives, false);
-        this._text(this.n / 2, this.n / 2 + 0.9, 'Une coiffe de plus !', '#ffffff', 0.8, 1.6);
+        this._text(this.n / 2, this.n / 2 + 0.9, tr('fusion.game.extraHat'), '#ffffff', 0.8, 1.6);
       }
       return true;
     }
@@ -377,7 +378,7 @@
     _win() {
       this.mode = 'won'; this.endT = 2.6;
       this._emit('onScore', this.run.score);
-      this._emit('onBanner', 'Bravo !', F.nameOf(this.lv.goalE) + ' fabriquée !', 2300);
+      this._emit('onBanner', tr('result.win'), tr('fusion.game.made', { name: F.nameOf(this.lv.goalE) }), 2300);
       this._emit('onMood', 'wow', 2400);
       for (let i = 0; i < 8; i++) this._confetti(rand(0.3, this.n - 0.3), rand(0.3, this.n - 0.3));
       sfx('win');
@@ -386,7 +387,7 @@
       this.mode = 'lost'; this.endT = 1.1;
       this.shake = 0.6;
       this._emit('onMood', 'ouch', 1400);
-      this._emit('onBanner', 'Plus de place !', 'Les tuiles ont gagné', 1400);
+      this._emit('onBanner', tr('fusion.game.full'), tr('fusion.game.lostSub'), 1400);
       sfx('lose');
     }
     _finish() {

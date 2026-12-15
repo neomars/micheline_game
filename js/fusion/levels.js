@@ -7,6 +7,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
+  const tr = MG.t;                                   // les textes viennent de js/lang/<langue>/fusion.js
   const F = (MG.fusion = MG.fusion || {});
 
   const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3;
@@ -14,8 +15,7 @@
   const MAXE = 12;                                           // la plus grosse tuile « dessinée » : 4096
 
   /* ---------- les tuiles : un produit (ou une coiffe) par puissance de deux ---------- */
-  const NAMES = ['', 'Pomme à cidre', 'Fraise de Plougastel', 'Chou-fleur', 'Oignon rosé', 'Sardine', 'Moule de bouchot', 'Huître', 'Tourteau',
-    'Coiffe de bronze', 'Coiffe d’argent', 'Coiffe d’or', 'Mont-Saint-Michel'];
+  const NAMES = [''].concat(MG.i18n.list('fusion.tile'));          // fusion.tile.0 … 11 : de la pomme à cidre au Mont-Saint-Michel
   /** la valeur d'une tuile d'exposant e (2^e) */
   const valueOf = (e) => (e > 0 ? Math.pow(2, e) : 0);
   /** ce qui s'écrit sur la tuile : 2 à 8192 en toutes lettres, au-delà « 16K », « 32K »… (les tuiles restent lisibles) */
@@ -146,12 +146,12 @@
      le célèbre 4096, réservé aux experts (et long : près de 2000 coups). Le tour suivant se joue sur 4 × 4, bien plus serré. Réglé avec tools/simulate-fusion.js :
      un joueur moyen gagne ≈ 100 % / 93 % / 12 % du premier tour, un expert ≈ 100 % partout. */
   const places = [
-    { id: 'g4_bronze', name: 'Bronze', place: 'Cancale', tier: 'bronze', scene: 'cancale', round: 1, size: 5, goalE: 9,
-      blurb: 'Le marché aux huîtres : un bon début !' },
-    { id: 'g4_silver', name: 'Argent', place: 'Saint-Malo', tier: 'silver', scene: 'stmalo', round: 2, size: 5, goalE: 10,
-      blurb: 'Sur les remparts : garde ta plus grosse tuile dans un coin.' },
-    { id: 'g4_gold', name: 'Or', place: 'Mont-Saint-Michel', tier: 'gold', scene: 'mont', round: 3, size: 5, goalE: 12,
-      blurb: 'Au pied du Mont : le célèbre 4096, pour les experts !' },
+    { id: 'g4_bronze', name: tr('common.tier.bronze'), place: tr('common.place.cancale'), tier: 'bronze', scene: 'cancale', round: 1, size: 5, goalE: 9,
+      blurb: tr('fusion.level.bronze.blurb') },
+    { id: 'g4_silver', name: tr('common.tier.silver'), place: tr('common.place.stmalo'), tier: 'silver', scene: 'stmalo', round: 2, size: 5, goalE: 10,
+      blurb: tr('fusion.level.silver.blurb') },
+    { id: 'g4_gold', name: tr('common.tier.gold'), place: tr('common.place.mont'), tier: 'gold', scene: 'mont', round: 3, size: 5, goalE: 12,
+      blurb: tr('fusion.level.gold.blurb') },
   ];
   /** le deuxième tour (et les suivants) : le plateau se resserre à 4 × 4 ; le but de l'Or redescend à 2048, le 4096 serait hors de portée */
   const LAP2 = [{ size: 4, goalE: 9 }, { size: 4, goalE: 10 }, { size: 4, goalE: 11 }];
@@ -166,7 +166,7 @@
   function zoneOf(bestE) { return bestE >= 10 ? 2 : bestE >= 8 ? 1 : 0; }
   function endlessLevel() {
     const p = places[0];
-    return { id: 'g4_endless', name: 'Mode infini', place: 'Le tour de Bretagne', tier: p.tier, scene: p.scene, round: 0, lap: 0, idx: 0, size: 4, goalE: Infinity, endless: true };
+    return { id: 'g4_endless', name: tr('common.endless.name'), place: tr('common.endless.place'), tier: p.tier, scene: p.scene, round: 0, lap: 0, idx: 0, size: 4, goalE: Infinity, endless: true };
   }
 
   Object.assign(F, { UP, RIGHT, DOWN, LEFT, DX, DY, MAXE, NAMES, valueOf, labelOf, nameOf, CFG, slide, canMove, emptyCount, spawnTile, maxOf, Run, places, round, starsFor, zoneOf, endlessLevel });

@@ -4,6 +4,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
+  const tr = MG.t;                                   // les textes viennent de js/lang/<langue>/galette.js
   const G = (MG.galette = MG.galette || {});
 
   const GAP = 2;      // hauteur entre deux planchers
@@ -15,11 +16,11 @@
 
   /** les ingrédients : th = épaisseur d'une tranche (en cases) */
   G.ING = {
-    galette: { name: 'Galette de blé noir', th: 0.36 },
-    galette_haut: { name: 'Galette repliée', th: 0.46 },
-    jambon: { name: 'Jambon', th: 0.28 },
-    fromage: { name: 'Fromage râpé', th: 0.4 },
-    oeuf: { name: 'Œuf', th: 0.44 },
+    galette: { name: tr('galette.ing.galette'), th: 0.36 },
+    galette_haut: { name: tr('galette.ing.galetteHaut'), th: 0.46 },
+    jambon: { name: tr('galette.ing.jambon'), th: 0.28 },
+    fromage: { name: tr('galette.ing.fromage'), th: 0.4 },
+    oeuf: { name: tr('galette.ing.oeuf'), th: 0.44 },
   };
 
   /* Chaque niveau : colonnes, planchers [[x0, x1], …] par étage (0 = en haut), échelles [colonne, étage] (relie l'étage et celui d'en dessous),
@@ -29,7 +30,7 @@
   const DEFS = [
     {
       /* Cancale : les tables à huîtres, trois galettes, un trou dans l'étage 1 et dans l'étage 3 */
-      id: 'cancale', name: 'Cancale', scene: 'cancale', tier: 'bronze', list: 'bronze', cols: 19,
+      id: 'cancale', name: tr('common.place.cancale'), scene: 'cancale', tier: 'bronze', list: 'bronze', cols: 19,
       floors: [[[0, 18]], [[0, 6], [8, 18]], [[0, 18]], [[0, 11], [13, 18]]],
       ladders: [[1, 0], [13, 0], [0, 1], [6, 1], [12, 1], [18, 1], [1, 2], [7, 2], [13, 2], [18, 2]],
       stacks: [
@@ -41,7 +42,7 @@
     },
     {
       /* Saint-Malo : les remparts, quatre galettes, des échelles en quinconce (on monte d'un côté, on descend de l'autre) */
-      id: 'stmalo', name: 'Saint-Malo', scene: 'stmalo', tier: 'silver', list: 'silver', cols: 21,
+      id: 'stmalo', name: tr('common.place.stmalo'), scene: 'stmalo', tier: 'silver', list: 'silver', cols: 21,
       floors: [[[0, 20]], [[0, 9], [11, 20]], [[0, 20]], [[0, 9], [11, 20]]],
       ladders: [[5, 0], [20, 0], [0, 1], [15, 1], [0, 2], [5, 2], [15, 2], [20, 2]],
       stacks: [
@@ -55,7 +56,7 @@
     {
       /* Mont-Saint-Michel : la silhouette en pyramide, la flèche au sommet ne porte que les deux piles du milieu (cinq tranches),
          les deux piles des bords n'en ont que quatre */
-      id: 'mont', name: 'Mont-Saint-Michel', scene: 'mont', tier: 'gold', list: 'gold', cols: 21,
+      id: 'mont', name: tr('common.place.mont'), scene: 'mont', tier: 'gold', list: 'gold', cols: 21,
       floors: [[[5, 15]], [[0, 20]], [[0, 9], [11, 20]], [[0, 20]], [[0, 9], [11, 20]]],
       ladders: [[5, 0], [15, 0], [0, 1], [15, 1], [5, 2], [20, 2], [0, 3], [5, 3], [15, 3], [20, 3]],
       stacks: [
@@ -71,9 +72,9 @@
 
   /* Les trois lieux de l'écran de choix : manches 1, 2 et 3 ; ensuite on refait le tour, en plus dur (voir G.round) */
   G.places = [
-    { id: 'g2_bronze', name: 'Bronze', place: 'Cancale', tier: 'bronze', scene: 'cancale', round: 1, galettes: 3, blurb: 'Trois galettes sur les tables à huîtres, et deux ennemis seulement : de quoi s’échauffer.' },
-    { id: 'g2_silver', name: 'Argent', place: 'Saint-Malo', tier: 'silver', scene: 'stmalo', round: 2, galettes: 4, blurb: 'Quatre galettes sur les remparts de la cité corsaire. Les goélands rôdent : garde du poivre !' },
-    { id: 'g2_gold', name: 'Or', place: 'Mont-Saint-Michel', tier: 'gold', scene: 'mont', round: 3, galettes: 4, blurb: 'Quatre galettes dans la baie, dont deux à cinq couches. Ici, seuls les experts tiennent.' },
+    { id: 'g2_bronze', name: tr('common.tier.bronze'), place: tr('common.place.cancale'), tier: 'bronze', scene: 'cancale', round: 1, galettes: 3, blurb: tr('galette.level.bronze.blurb') },
+    { id: 'g2_silver', name: tr('common.tier.silver'), place: tr('common.place.stmalo'), tier: 'silver', scene: 'stmalo', round: 2, galettes: 4, blurb: tr('galette.level.silver.blurb') },
+    { id: 'g2_gold', name: tr('common.tier.gold'), place: tr('common.place.mont'), tier: 'gold', scene: 'mont', round: 3, galettes: 4, blurb: tr('galette.level.gold.blurb') },
   ];
 
   /* ------------------------------------------------------------------

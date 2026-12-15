@@ -5,6 +5,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
+  const tr = MG.t;                                   // les textes viennent de js/lang/<langue>/slice.js
   const known = (list) => list.filter((id) => MG.products.byId[id]);
 
   const BASE = known(['chou', 'beurre', 'huitre', 'pomme', 'fraise', 'crepes', 'sardine']);
@@ -13,8 +14,8 @@
 
   MG.levels = [
     {
-      id: 'bronze', tier: 'bronze', name: 'Bronze', place: 'Cancale', scene: 'cancale',
-      blurb: 'Les parcs à huîtres au lever du jour : parfait pour s’échauffer.',
+      id: 'bronze', tier: 'bronze', name: tr('common.tier.bronze'), place: tr('common.place.cancale'), scene: 'cancale',
+      blurb: tr('slice.level.bronze.blurb'),
       level: 1,
       target: 60, lives: 3, g: 1.5,
       pool: BASE,
@@ -24,8 +25,8 @@
       patterns: [['spread', 5], ['stream', 2], ['sides', 1]],
     },
     {
-      id: 'silver', tier: 'silver', name: 'Argent', place: 'Saint-Malo', scene: 'stmalo',
-      blurb: 'Les remparts de la cité corsaire au soleil couchant : ça va plus vite.',
+      id: 'silver', tier: 'silver', name: tr('common.tier.silver'), place: tr('common.place.stmalo'), scene: 'stmalo',
+      blurb: tr('slice.level.silver.blurb'),
       level: 2,
       target: 130, lives: 3, g: 1.62,
       pool: MID,
@@ -35,8 +36,8 @@
       patterns: [['spread', 4], ['stream', 2], ['sides', 2], ['cross', 2], ['fan', 1]],
     },
     {
-      id: 'gold', tier: 'gold', name: 'Or', place: 'Mont-Saint-Michel', scene: 'mont',
-      blurb: 'Le Mont illuminé sous les étoiles : seuls les experts tiennent.',
+      id: 'gold', tier: 'gold', name: tr('common.tier.gold'), place: tr('common.place.mont'), scene: 'mont',
+      blurb: tr('slice.level.gold.blurb'),
       level: 3,
       target: 200, lives: 3, g: 1.75,
       pool: ALL,

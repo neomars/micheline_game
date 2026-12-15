@@ -5,6 +5,7 @@
 (function () {
   'use strict';
   const MG = window.MG;
+  const tr = MG.t;                                   // les textes viennent de js/lang/<langue>/empil.js
   const E = (MG.empil = MG.empil || {});
 
   const COLS = 10, ROWS = 20, HID = 2;
@@ -170,12 +171,12 @@
 
   /* ---------- les trois quais : une coiffe, un lieu, un nombre de lignes à faire ---------- */
   const places = [
-    { id: 'g3_bronze', name: 'Bronze', place: 'Cancale', tier: 'bronze', scene: 'cancale', round: 1, goal: 20, level: 1,
-      blurb: 'Le quai des huîtres : vingt lignes à faire, et la cadence reste douce.' },
-    { id: 'g3_silver', name: 'Argent', place: 'Saint-Malo', tier: 'silver', scene: 'stmalo', round: 2, goal: 30, level: 3,
-      blurb: 'Le port de la cité corsaire : trente lignes, et les caisses arrivent plus vite.' },
-    { id: 'g3_gold', name: 'Or', place: 'Mont-Saint-Michel', tier: 'gold', scene: 'mont', round: 3, goal: 40, level: 5,
-      blurb: 'Au pied du Mont : quarante lignes sans trembler, la cadence file. Pour experts !' },
+    { id: 'g3_bronze', name: tr('common.tier.bronze'), place: tr('common.place.cancale'), tier: 'bronze', scene: 'cancale', round: 1, goal: 20, level: 1,
+      blurb: tr('empil.level.bronze.blurb') },
+    { id: 'g3_silver', name: tr('common.tier.silver'), place: tr('common.place.stmalo'), tier: 'silver', scene: 'stmalo', round: 2, goal: 30, level: 3,
+      blurb: tr('empil.level.silver.blurb') },
+    { id: 'g3_gold', name: tr('common.tier.gold'), place: tr('common.place.mont'), tier: 'gold', scene: 'mont', round: 3, goal: 40, level: 5,
+      blurb: tr('empil.level.gold.blurb') },
   ];
   /** la manche n (1, 2, 3, puis on refait le tour, plus loin et plus vite) */
   function round(n) {
@@ -186,7 +187,7 @@
   function zoneOf(level) { return Math.floor((Math.max(1, level) - 1) / 3) % places.length; }
   function endlessLevel() {
     const p = places[0];
-    return { id: 'g3_endless', name: 'Mode infini', place: 'Le tour de Bretagne', tier: p.tier, scene: p.scene, round: 0, lap: 0, idx: 0, goal: Infinity, level: 1, endless: true };
+    return { id: 'g3_endless', name: tr('common.endless.name'), place: tr('common.endless.place'), tier: p.tier, scene: p.scene, round: 0, lap: 0, idx: 0, goal: Infinity, level: 1, endless: true };
   }
 
   Object.assign(E, { COLS, ROWS, HID, TYPES, CELLS, KICKS, kicks, Board, makeBag, CFG, gravity, LINE_POINTS, scoreClear, places, round, zoneOf, endlessLevel });

@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /* Robot de test pour régler Curl'Breizh (js/curling/levels.js : les manches, les pierres, le souffle, la jauge, la courbe de la glace, le niveau des rivaux ; js/curling/ai.js : l'adversaire)
    sans jouer cent parties à la main. Les règles sont du calcul pur : on les joue ici dans Node, sans navigateur, à toute vitesse.
-   Trois « joueurs » virtuels, qui font exactement ce que fait un humain (viser, attendre que le souffle passe par le calme, arrêter la jauge, brosser) mais avec leur propre précision,
-   jouent des parties entières contre le rival de chaque patinoire (Yannig, Surcouf, Merlin), avec le marteau à la première manche, les manches décisives, les étoiles d'avance :
+   Quatre « joueurs » virtuels, qui font exactement ce que fait un humain (viser, attendre que le souffle passe par le calme, arrêter la jauge, brosser) mais avec leur propre précision,
+   jouent des parties entières contre le rival de chaque patinoire (Yannig, Surcouf, Merlin ; leur niveau est le « grade » de la partie, voir skillOf et skillAt dans levels.js, avec son échauffement), avec le marteau à la première manche, les manches décisives, les étoiles d'avance :
      · l'expert (ce qu'on peut faire de mieux) : il choisit le meilleur tir en tenant compte de ses propres erreurs ; il arrête le souffle et la jauge à 30 ms près ;
        il brosse en regardant où la pierre va s'arrêter (il réagit en 0,15 s) et vise un peu court pour avoir de quoi rallonger ;
      · le joueur moyen : il vise le meilleur endroit sans se soucier de ses erreurs, se trompe de tir une fois sur quatre, arrête le souffle et la jauge à 75 ms près et brosse lentement, quand il voit la pierre trop loin du but (il y pense six fois sur dix) ;
-     · le débutant : il vise le bouton, tape OK à 150 ms près (un coup sur quatre au hasard, sans attendre le calme du souffle) et ne brosse pas.
-   Les 30 ms / 75 ms / 150 ms sont l'écart-type de la date à laquelle le joueur tape OK, par rapport à celle qu'il visait : ce sont des hypothèses, non mesurées sur une vraie télécommande.
+     · le débutant : il vise le bouton, tape OK à 150 ms près (un coup sur quatre au hasard, sans attendre le calme du souffle) et ne brosse pas ;
+     · le novice : il vise le bouton à 1,2° près, tape OK à 250 ms près (deux coups sur cinq au hasard) et ne brosse pas.
+   Les 30 ms / 75 ms / 150 ms / 250 ms sont l'écart-type de la date à laquelle le joueur tape OK, par rapport à celle qu'il visait : ce sont des hypothèses, non mesurées sur une vraie télécommande.
 
-   Usage :   node tools/simulate-curling.js                           (les trois patinoires, trois joueurs, 12 parties chacun)
+   Usage :   node tools/simulate-curling.js                           (les trois premières patinoires, quatre joueurs, 12 parties chacun)
              RUNS=40 ROUNDS=1,2,3 node tools/simulate-curling.js
              ROUNDS=2 PLAYERS=expert node tools/simulate-curling.js    (une patinoire, un seul joueur : expert, moyen, debutant)
              LV='{"1":{"ends":4},"2":{"sway":4,"gaugeT":1.6,"stones":3}}' node tools/simulate-curling.js      (essayer d'autres réglages pour une partie, sans toucher au fichier)
@@ -24,14 +25,15 @@ const vm = require('vm');
 
 const sandbox = { window: { MG: {} }, console };
 vm.createContext(sandbox);
-for (const f of ['levels.js', 'ai.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'curling', f), 'utf8'), sandbox, { filename: f });
+// les textes (js/core/i18n.js + js/lang/fr) se chargent avant les règles : levels.js en lit les noms des adversaires et des lieux
+for (const f of ['core/i18n.js', 'lang/fr/common.js', 'lang/fr/curling.js', 'curling/levels.js', 'curling/ai.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), sandbox, { filename: f });
 const C = sandbox.window.MG.curling;
 const A = C.ai;
 const { Match, CFG, G, DEG, TEE } = C;
 
 const RUNS = +process.env.RUNS || 12;
 const ROUNDS = (process.env.ROUNDS || '1,2,3').split(',').map(Number);
-const PLAYERS = (process.env.PLAYERS || 'expert,moyen,debutant').split(',');
+const PLAYERS = (process.env.PLAYERS || 'expert,moyen,debutant,novice').split(',');
 const SEED = +process.env.SEED || 1;
 const VERBOSE = process.env.VERBOSE === '1';
 const OVER = process.env.LV ? JSON.parse(process.env.LV) : {};
@@ -43,6 +45,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 /** la partie n, avec les réglages d'essai (LV) et le rival d'essai (RV) */
 function lvOf(n) {
   const lv = Object.assign({}, C.round(n), OVER[n] || null);
+  if (OVER[n] && OVER[n].grade != null) lv.rival = Object.assign({}, lv.rival, { grade: lv.grade, skill: C.skillOf(lv.grade) });          // un autre niveau pour le rival
   if (RV[lv.rival.id]) lv.rival = Object.assign({}, lv.rival, { skill: Object.assign({}, lv.rival.skill, RV[lv.rival.id]) });
   return lv;
 }
@@ -56,6 +59,7 @@ const SKILLS = {
   expert: { sd: 0.030, aimSd: 0.10, randomPress: 0, planner: 'robust', bias: 0.35, brush: { dec: 0.12, delay: 0.15, hold: 0.3, thresh: 0.12 } },
   moyen: { sd: 0.075, aimSd: 0.35, randomPress: 0.03, planner: 'nominal', mistake: 0.25, brushUse: 0.6, brush: { dec: 0.40, delay: 0.35, hold: 0.5, thresh: 0.45 } },
   debutant: { sd: 0.150, aimSd: 0.80, randomPress: 0.25, planner: 'tee', brush: null },
+  novice: { sd: 0.250, aimSd: 1.20, randomPress: 0.40, planner: 'tee', brush: null },
 };
 if (process.env.SK) { const o = JSON.parse(process.env.SK); for (const k of Object.keys(o)) SKILLS[k] = Object.assign({}, SKILLS[k], o[k]); }
 
@@ -110,7 +114,7 @@ function humanThrow(m, lv, sk, rng, clock) {
 }
 /** le tour du rival : il réfléchit (1,2 s), montre son tir, lance, ses brosseurs brossent */
 function rivalThrow(m, lv, rng, clock) {
-  const sk = lv.rival.skill, team = m.next;
+  const sk = C.skillAt(lv, m.end), team = m.next;                   // l'adversaire s'échauffe au fil de la partie
   const plan = A.choose(m.sim, lv, team, sk, rng), ex = A.execute(plan, sk, rng);
   m.throwStone(ex.a, ex.s);
   const sw = new A.Sweeper(plan, team, A.brushParams(sk.brush), rng);

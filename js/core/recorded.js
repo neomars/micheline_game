@@ -60,7 +60,7 @@
 
   function announce(id) {
     const f = tracks().files[id];
-    if (f && MG.bus) MG.bus.emit('tune', { id, title: f.title, sub: f.sub });
+    if (f && MG.bus) MG.bus.emit('tune', { id, title: f.title, sub: MG.i18n.or('track.' + id + '.sub', f.sub) });
   }
 
   /** joue la piste n° idx de la liste (en sautant celles qui sont en échec) ; repart de zéro avec un fondu d'entrée */

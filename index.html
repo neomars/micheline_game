@@ -10,87 +10,87 @@
 </head>
 <body>
 <div id="app">
-  <canvas id="stage" aria-label="Zone de jeu"></canvas>
+  <canvas id="stage" data-i18n-attr="aria-label:app.stage"></canvas>
 
   <!-- ============ ACCUEIL : cinq jeux en un ============ -->
-  <section class="screen active" id="screen-hub" aria-label="Accueil">
-    <button class="icon-btn sound-btn sound-toggle" id="btn-sound" type="button" aria-label="Couper ou remettre le son">
+  <section class="screen active" id="screen-hub" data-i18n-attr="aria-label:hub.aria">
+    <button class="icon-btn sound-btn sound-toggle" id="btn-sound" type="button" data-i18n-attr="aria-label:common.sound">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
     </button>
     <canvas class="orn bunting" data-orn="bunting" aria-hidden="true"></canvas>
     <div class="hub">
       <header class="logo">
-        <p class="logo-kicker"><canvas class="orn mark" data-orn="ermine" aria-hidden="true"></canvas>Les jeux de<canvas class="orn mark" data-orn="ermine" aria-hidden="true"></canvas></p>
-        <h1 class="logo-title">Micheline</h1>
-        <p class="logo-tag"><i class="gwenn" aria-hidden="true"></i><span>5 jeux en 1 · 100 % Bretagne</span><i class="gwenn" aria-hidden="true"></i></p>
+        <p class="logo-kicker"><canvas class="orn mark" data-orn="ermine" aria-hidden="true"></canvas><span data-i18n="hub.kicker"></span><canvas class="orn mark" data-orn="ermine" aria-hidden="true"></canvas></p>
+        <h1 class="logo-title" data-i18n="common.micheline"></h1>
+        <p class="logo-tag"><i class="gwenn" aria-hidden="true"></i><span data-i18n="hub.tag"></span><i class="gwenn" aria-hidden="true"></i></p>
       </header>
       <div class="game-cards">
         <button class="game-card g1" id="btn-game1" type="button" data-nav-default>
           <canvas class="card-art" id="art-game1" aria-hidden="true"></canvas>
-          <span class="badge">Jeu 1</span>
-          <span class="card-name">Tranch’Breizh</span>
-          <span class="card-desc">Tranche les produits de Bretagne avant qu’ils ne tombent. Trois coiffes à gagner, et un mode infini.</span>
-          <span class="btn card-go">Jouer</span>
+          <span class="badge" data-i18n="hub.badge.1"></span>
+          <span class="card-name" data-i18n="slice.name"></span>
+          <span class="card-desc" data-i18n="slice.desc"></span>
+          <span class="btn card-go" data-i18n="common.play"></span>
         </button>
         <button class="game-card g2" id="btn-game2" type="button">
           <canvas class="card-art" id="art-game2" aria-hidden="true"></canvas>
-          <span class="badge">Jeu 2</span>
-          <span class="card-name">Galett’Breizh</span>
-          <span class="card-desc">Fais tomber galettes, jambon, fromage râpé et œufs sur les assiettes. Un coup de poivre assomme les ennemis !</span>
-          <span class="btn card-go">Jouer</span>
+          <span class="badge" data-i18n="hub.badge.2"></span>
+          <span class="card-name" data-i18n="galette.name"></span>
+          <span class="card-desc" data-i18n="galette.desc"></span>
+          <span class="btn card-go" data-i18n="common.play"></span>
         </button>
         <button class="game-card g3" id="btn-game3" type="button">
           <canvas class="card-art" id="art-game3" aria-hidden="true"></canvas>
-          <span class="badge">Jeu 3</span>
-          <span class="card-name">Empil’Breizh</span>
-          <span class="card-desc">Range les caisses du port et remplis des lignes entières. Trois quais à conquérir, et un mode infini.</span>
-          <span class="btn card-go">Jouer</span>
+          <span class="badge" data-i18n="hub.badge.3"></span>
+          <span class="card-name" data-i18n="empil.name"></span>
+          <span class="card-desc" data-i18n="empil.desc"></span>
+          <span class="btn card-go" data-i18n="common.play"></span>
         </button>
         <button class="game-card g4" id="btn-game4" type="button">
           <canvas class="card-art" id="art-game4" aria-hidden="true"></canvas>
-          <span class="badge">Jeu 4</span>
-          <span class="card-name">Fusion’Breizh</span>
-          <span class="card-desc">Glisse les tuiles et fusionne les produits, des pommes au Mont-Saint-Michel. Atteins le célèbre 4096 !</span>
-          <span class="btn card-go">Jouer</span>
+          <span class="badge" data-i18n="hub.badge.4"></span>
+          <span class="card-name" data-i18n="fusion.name"></span>
+          <span class="card-desc" data-i18n="fusion.desc"></span>
+          <span class="btn card-go" data-i18n="common.play"></span>
         </button>
         <button class="game-card g5" id="btn-game5" type="button">
           <canvas class="card-art" id="art-game5" aria-hidden="true"></canvas>
-          <span class="badge">Jeu 5</span>
-          <span class="card-name">Curl’Breizh</span>
-          <span class="card-desc">Un duel de curling : vise, dose la force et brosse pour placer tes pierres plus près du bouton que celles de ton adversaire. Attention : Micheline respire !</span>
-          <span class="btn card-go">Jouer</span>
+          <span class="badge" data-i18n="hub.badge.5"></span>
+          <span class="card-name" data-i18n="curling.name"></span>
+          <span class="card-desc" data-i18n="curling.desc"></span>
+          <span class="btn card-go" data-i18n="common.play"></span>
         </button>
       </div>
     </div>
     <div class="mascot-wrap" aria-hidden="true">
-      <div class="bubble" id="hub-bubble">Demat ! Prêt à tout trancher ?</div>
+      <div class="bubble" id="hub-bubble"></div>
       <canvas id="hub-mascot"></canvas>
     </div>
   </section>
 
   <!-- ============ CHOIX DU NIVEAU : trois coiffes, trois lieux ============ -->
-  <section class="screen" id="screen-levels" aria-label="Choix du niveau">
+  <section class="screen" id="screen-levels" data-i18n-attr="aria-label:levels.aria">
     <header class="bar">
-      <button class="icon-btn" id="btn-lv-back" type="button" aria-label="Retour à l’accueil">
+      <button class="icon-btn" id="btn-lv-back" type="button" data-i18n-attr="aria-label:common.backHome">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <h2 class="bar-title" id="levels-title">Choisis ta coiffe</h2>
+      <h2 class="bar-title" id="levels-title"></h2>
       <div class="bar-actions">
-        <button class="pill gold" id="btn-endless" type="button" aria-label="Mode infini : tiens le plus longtemps possible, d’étape en étape">
-          <svg class="inf" viewBox="0 0 28 14" aria-hidden="true"><path d="M14 7C11.6 3.2 9.4 1.8 7 1.8a5.2 5.2 0 0 0 0 10.4c2.4 0 4.6-1.4 7-5.2s4.6-5.2 7-5.2a5.2 5.2 0 0 1 0 10.4c-2.4 0-4.6-1.4-7-5.2z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>Mode infini
+        <button class="pill gold" id="btn-endless" type="button" data-i18n-attr="aria-label:levels.endlessAria">
+          <svg class="inf" viewBox="0 0 28 14" aria-hidden="true"><path d="M14 7C11.6 3.2 9.4 1.8 7 1.8a5.2 5.2 0 0 0 0 10.4c2.4 0 4.6-1.4 7-5.2s4.6-5.2 7-5.2a5.2 5.2 0 0 1 0 10.4c-2.4 0-4.6-1.4-7-5.2z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg><span data-i18n="common.endless.name"></span>
         </button>
-        <button class="pill" id="btn-carnet" type="button">Carnet</button>
-        <button class="pill" id="btn-duo" type="button" aria-pressed="false">Adversaire : l’ordinateur</button>
+        <button class="pill" id="btn-carnet" type="button" data-i18n="levels.carnet"></button>
+        <button class="pill" id="btn-duo" type="button" aria-pressed="false" data-i18n="curling.duo.computer"></button>
       </div>
     </header>
     <div class="levels" id="level-grid"></div>
     <footer class="bar-foot">
-      <button class="icon-btn small sound-toggle" type="button" aria-label="Couper ou remettre le son">
+      <button class="icon-btn small sound-toggle" type="button" data-i18n-attr="aria-label:common.sound">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
       </button>
-      <button class="link" id="btn-howto" type="button">Comment jouer ?</button>
-      <button class="link" id="btn-credits" type="button" hidden>La musique</button>
-      <button class="link" id="btn-unlock" type="button">Tout débloquer</button>
+      <button class="link" id="btn-howto" type="button" data-i18n="levels.howto"></button>
+      <button class="link" id="btn-credits" type="button" hidden data-i18n="levels.music"></button>
+      <button class="link" id="btn-unlock" type="button" data-i18n="unlock.on"></button>
     </footer>
   </section>
 
@@ -115,182 +115,182 @@
       </div>
     </div>
     <div class="hud-right">
-      <div class="peppers" id="hud-peppers" role="status" aria-label="Poivre : 3"><canvas id="hud-pepper-icon" aria-hidden="true"></canvas><b id="hud-pepper-n">×3</b></div>
-      <div class="lives" id="hud-lives" aria-label="Vies restantes"></div>
-      <span class="hud-hint" id="hud-hint" aria-hidden="true">OK = pause</span>
-      <button class="icon-btn" id="btn-pause" type="button" aria-label="Pause" data-nav-skip>
+      <div class="peppers" id="hud-peppers" role="status"><canvas id="hud-pepper-icon" aria-hidden="true"></canvas><b id="hud-pepper-n">×3</b></div>
+      <div class="lives" id="hud-lives"></div>
+      <span class="hud-hint" id="hud-hint" aria-hidden="true"></span>
+      <button class="icon-btn" id="btn-pause" type="button" data-i18n-attr="aria-label:pause.title" data-nav-skip>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="4.5" width="4.6" height="15" rx="1.6" fill="currentColor"/><rect x="13.9" y="4.5" width="4.6" height="15" rx="1.6" fill="currentColor"/></svg>
       </button>
     </div>
   </div>
   <div class="banner" id="banner" hidden><div class="banner-title" id="banner-title"></div><div class="banner-sub" id="banner-sub"></div></div>
-  <div class="toast" id="toast" hidden><canvas id="toast-icon" aria-hidden="true"></canvas><div><b>Nouveau dans le carnet</b><span id="toast-name"></span></div></div>
+  <div class="toast" id="toast" hidden><canvas id="toast-icon" aria-hidden="true"></canvas><div><b data-i18n="toast.new"></b><span id="toast-name"></span></div></div>
   <!-- Galett'Breizh au doigt : une croix de direction et le poivre (cachés avec une télécommande ou un clavier) -->
   <div class="pad2" id="pad2" aria-hidden="true">
     <div class="dpad">
-      <button class="dp up" type="button" data-dir="0" data-nav-skip tabindex="-1" aria-label="Monter"><svg viewBox="0 0 24 24"><path d="M12 4l8 11H4z" fill="currentColor"/></svg></button>
-      <button class="dp right" type="button" data-dir="1" data-nav-skip tabindex="-1" aria-label="Aller à droite"><svg viewBox="0 0 24 24"><path d="M20 12L9 20V4z" fill="currentColor"/></svg></button>
-      <button class="dp down" type="button" data-dir="2" data-nav-skip tabindex="-1" aria-label="Descendre"><svg viewBox="0 0 24 24"><path d="M12 20L4 9h16z" fill="currentColor"/></svg></button>
-      <button class="dp left" type="button" data-dir="3" data-nav-skip tabindex="-1" aria-label="Aller à gauche"><svg viewBox="0 0 24 24"><path d="M4 12l11-8v16z" fill="currentColor"/></svg></button>
+      <button class="dp up" type="button" data-dir="0" data-nav-skip tabindex="-1" data-i18n-attr="aria-label:pad.up"><svg viewBox="0 0 24 24"><path d="M12 4l8 11H4z" fill="currentColor"/></svg></button>
+      <button class="dp right" type="button" data-dir="1" data-nav-skip tabindex="-1" data-i18n-attr="aria-label:pad.right"><svg viewBox="0 0 24 24"><path d="M20 12L9 20V4z" fill="currentColor"/></svg></button>
+      <button class="dp down" type="button" data-dir="2" data-nav-skip tabindex="-1" data-i18n-attr="aria-label:pad.down"><svg viewBox="0 0 24 24"><path d="M12 20L4 9h16z" fill="currentColor"/></svg></button>
+      <button class="dp left" type="button" data-dir="3" data-nav-skip tabindex="-1" data-i18n-attr="aria-label:pad.left"><svg viewBox="0 0 24 24"><path d="M4 12l11-8v16z" fill="currentColor"/></svg></button>
     </div>
-    <button class="pepper-btn" id="btn-pepper" type="button" data-nav-skip tabindex="-1" aria-label="Poivre"><canvas id="pad-pepper-icon" aria-hidden="true"></canvas><span>Poivre</span></button>
+    <button class="pepper-btn" id="btn-pepper" type="button" data-nav-skip tabindex="-1" data-i18n-attr="aria-label:galette.pad.aria"><canvas id="pad-pepper-icon" aria-hidden="true"></canvas><span data-i18n="galette.pad.label"></span></button>
   </div>
   <div class="tune-tag" id="tune-tag" hidden aria-live="polite"><i aria-hidden="true">♪</i><div><span id="tune-name"></span><b id="tune-sub"></b></div></div>
 
   <!-- ============ PAUSE ============ -->
-  <section class="screen modal" id="screen-pause" aria-label="Pause">
+  <section class="screen modal" id="screen-pause" data-i18n-attr="aria-label:pause.title">
     <div class="panel pause">
       <header class="panel-head">
-        <h2 class="panel-title">Pause</h2>
-        <button class="icon-btn small sound-toggle corner" type="button" aria-label="Couper ou remettre le son">
+        <h2 class="panel-title" data-i18n="pause.title"></h2>
+        <button class="icon-btn small sound-toggle corner" type="button" data-i18n-attr="aria-label:common.sound">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
         </button>
       </header>
       <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
       <div class="panel-body">
         <div class="btns col">
-          <button class="btn" id="btn-resume" type="button" data-nav-default>Reprendre</button>
-          <button class="btn alt" id="btn-restart" type="button">Recommencer</button>
-          <button class="btn alt" id="btn-quit" type="button">Quitter</button>
+          <button class="btn" id="btn-resume" type="button" data-nav-default data-i18n="pause.resume"></button>
+          <button class="btn alt" id="btn-restart" type="button" data-i18n="pause.restart"></button>
+          <button class="btn alt" id="btn-quit" type="button" data-i18n="pause.quit"></button>
         </div>
       </div>
     </div>
   </section>
 
   <!-- ============ RÉSULTAT ============ -->
-  <section class="screen modal" id="screen-result" aria-label="Résultat">
+  <section class="screen modal" id="screen-result" data-i18n-attr="aria-label:result.aria">
     <div class="panel result has-foot">
-      <header class="panel-head"><h2 class="panel-title res-title" id="res-title">Bravo !</h2></header>
+      <header class="panel-head"><h2 class="panel-title res-title" id="res-title"></h2></header>
       <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
       <div class="panel-body">
         <canvas id="res-hat" aria-hidden="true"></canvas>
         <p class="res-sub" id="res-sub"></p>
-        <div class="stars" id="res-stars" aria-label="Étoiles obtenues"></div>
+        <div class="stars" id="res-stars" data-i18n-attr="aria-label:result.starsAria"></div>
         <dl class="stats" id="res-stats"></dl>
       </div>
       <footer class="panel-foot">
-        <button class="btn" id="btn-next" type="button">Niveau suivant</button>
-        <button class="btn alt" id="btn-again" type="button">Rejouer</button>
-        <button class="btn alt" id="btn-menu" type="button">Menu</button>
+        <button class="btn" id="btn-next" type="button" data-i18n="result.next"></button>
+        <button class="btn alt" id="btn-again" type="button" data-i18n="result.again"></button>
+        <button class="btn alt" id="btn-menu" type="button" data-i18n="result.menu"></button>
       </footer>
     </div>
   </section>
 
   <!-- ============ COMMENT JOUER ============ -->
-  <section class="screen modal" id="screen-howto" aria-label="Comment jouer">
+  <section class="screen modal" id="screen-howto" data-i18n-attr="aria-label:slice.howto.aria">
     <div class="panel howto has-foot">
-      <header class="panel-head"><h2 class="panel-title">Comment jouer ?</h2></header>
+      <header class="panel-head"><h2 class="panel-title" data-i18n="slice.howto.title"></h2></header>
       <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
       <div class="panel-body">
         <ul class="howto-list">
-          <li><canvas data-icon="zones" aria-hidden="true"></canvas><p><b>Quatre zones, quatre flèches.</b> Quand un produit passe dans une zone, appuie sur la flèche de cette zone. Sans télécommande, touche la zone.</p></li>
-          <li><canvas data-icon="combo" aria-hidden="true"></canvas><p><b>Tout ce qui est dans la zone est tranché</b> d’un coup : plusieurs à la fois, c’est un combo !</p></li>
-          <li><canvas data-prod="oursin" aria-hidden="true"></canvas><p><b>Pas d’oursin !</b> Il coûte une coiffe. Et une flèche pour rien bloque tes touches un instant.</p></li>
-          <li><canvas data-icon="lives" aria-hidden="true"></canvas><p>Un produit qui tombe fait perdre <b>une coiffe</b>. Tu en as trois.</p></li>
-          <li><span class="duo"><canvas data-prod="bolee" aria-hidden="true"></canvas><canvas data-prod="kouign_or" aria-hidden="true"></canvas></span><p><b>Bolée de cidre :</b> le temps ralentit. <b><span class="nw">Kouign-amann</span> doré :</b> <span class="nw">fest-noz</span>, points ×2 !</p></li>
-          <li><canvas data-hat="gold" aria-hidden="true"></canvas><p>Atteins l’objectif pour gagner la coiffe : <b>bronze, argent, puis or</b>.</p></li>
-          <li class="wide"><canvas data-icon="endless" aria-hidden="true"></canvas><p><b>Mode infini</b> (bouton en haut) : pas d’objectif, tiens le plus longtemps possible ! Le lieu change à chaque étape et un fest-noz la conclut. Surprises : <b>pluie de crêpes</b>, <b>zone ×2</b>, <b>brume</b>, <b>banc d’oursins</b>.</p></li>
+          <li><canvas data-icon="zones" aria-hidden="true"></canvas><p data-i18n-html="slice.howto.zones"></p></li>
+          <li><canvas data-icon="combo" aria-hidden="true"></canvas><p data-i18n-html="slice.howto.combo"></p></li>
+          <li><canvas data-prod="oursin" aria-hidden="true"></canvas><p data-i18n-html="slice.howto.urchin"></p></li>
+          <li><canvas data-icon="lives" aria-hidden="true"></canvas><p data-i18n-html="slice.howto.lives"></p></li>
+          <li><span class="duo"><canvas data-prod="bolee" aria-hidden="true"></canvas><canvas data-prod="kouign_or" aria-hidden="true"></canvas></span><p data-i18n-html="slice.howto.powers"></p></li>
+          <li><canvas data-hat="gold" aria-hidden="true"></canvas><p data-i18n-html="slice.howto.hats"></p></li>
+          <li class="wide"><canvas data-icon="endless" aria-hidden="true"></canvas><p data-i18n-html="slice.howto.endless"></p></li>
         </ul>
       </div>
       <footer class="panel-foot">
-        <button class="btn" id="btn-howto-ok" type="button" data-nav-default>C’est parti !</button>
+        <button class="btn" id="btn-howto-ok" type="button" data-nav-default data-i18n="common.go"></button>
       </footer>
     </div>
   </section>
 
   <!-- ============ COMMENT JOUER ? (Galett'Breizh) ============ -->
-  <section class="screen modal" id="screen-howto2" aria-label="Comment jouer à Galett’Breizh">
+  <section class="screen modal" id="screen-howto2" data-i18n-attr="aria-label:galette.howto.aria">
     <div class="panel howto has-foot">
-      <header class="panel-head"><h2 class="panel-title">Galett’Breizh</h2></header>
+      <header class="panel-head"><h2 class="panel-title" data-i18n="galette.name"></h2></header>
       <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
       <div class="panel-body">
         <ul class="howto-list">
-          <li><canvas data-icon2="move" aria-hidden="true"></canvas><p><b>Les flèches</b> font marcher Micheline sur les planches et grimper aux échelles. Reste appuyé pour avancer.</p></li>
-          <li><canvas data-icon2="stack" aria-hidden="true"></canvas><p><b>Marche sur les tranches</b> : chaque morceau piétiné s’enfonce. Quand tout est foulé, la tranche tombe d’un étage, bouscule celle du dessous et finit sur l’assiette !</p></li>
-          <li><canvas data-icon2="enemies" aria-hidden="true"></canvas><p><b>Saucisse, crabe, goéland</b> te poursuivent : un contact te coûte une coiffe (tu en as trois). <b>Une tranche qui tombe les écrase.</b></p></li>
-          <li><canvas data-icon2="pepper" aria-hidden="true"></canvas><p><b>OK = poivre</b> (ou le bouton Poivre) : les ennemis devant toi sont assommés. Trois coups seulement par manche !</p></li>
-          <li><span class="duo"><canvas data-icon2="b-poivre" aria-hidden="true"></canvas><canvas data-icon2="b-bolee" aria-hidden="true"></canvas><canvas data-icon2="b-kouign" aria-hidden="true"></canvas></span><p><b>À ramasser :</b> pot de poivre (+3), bolée de cidre (+1 poivre), <span class="nw">kouign-amann</span> (gros bonus).</p></li>
-          <li><canvas data-icon2="done" aria-hidden="true"></canvas><p><b>Complète toutes les galettes</b> : galette, jambon, fromage râpé et œuf. Retour (ou Échap) met le jeu en pause.</p></li>
+          <li><canvas data-icon2="move" aria-hidden="true"></canvas><p data-i18n-html="galette.howto.move"></p></li>
+          <li><canvas data-icon2="stack" aria-hidden="true"></canvas><p data-i18n-html="galette.howto.stack"></p></li>
+          <li><canvas data-icon2="enemies" aria-hidden="true"></canvas><p data-i18n-html="galette.howto.enemies"></p></li>
+          <li><canvas data-icon2="pepper" aria-hidden="true"></canvas><p data-i18n-html="galette.howto.pepper"></p></li>
+          <li><span class="duo"><canvas data-icon2="b-poivre" aria-hidden="true"></canvas><canvas data-icon2="b-bolee" aria-hidden="true"></canvas><canvas data-icon2="b-kouign" aria-hidden="true"></canvas></span><p data-i18n-html="galette.howto.pickups"></p></li>
+          <li><canvas data-icon2="done" aria-hidden="true"></canvas><p data-i18n-html="galette.howto.done"></p></li>
         </ul>
       </div>
       <footer class="panel-foot">
-        <button class="btn" id="btn-howto2-ok" type="button" data-nav-default>C’est parti !</button>
+        <button class="btn" id="btn-howto2-ok" type="button" data-nav-default data-i18n="common.go"></button>
       </footer>
     </div>
   </section>
 
   <!-- ============ COMMENT JOUER ? (Empil'Breizh) ============ -->
-  <section class="screen modal" id="screen-howto3" aria-label="Comment jouer à Empil’Breizh">
+  <section class="screen modal" id="screen-howto3" data-i18n-attr="aria-label:empil.howto.aria">
     <div class="panel howto has-foot">
-      <header class="panel-head"><h2 class="panel-title">Empil’Breizh</h2></header>
+      <header class="panel-head"><h2 class="panel-title" data-i18n="empil.name"></h2></header>
       <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
       <div class="panel-body">
         <ul class="howto-list">
-          <li><canvas data-icon3="move" aria-hidden="true"></canvas><p><b>← →</b> déplacent la caisse, <b>↓</b> la fait descendre plus vite. Reste appuyé pour glisser.</p></li>
-          <li><canvas data-icon3="rotate" aria-hidden="true"></canvas><p><b>↑</b> fait tourner la caisse, même tout contre un mur.</p></li>
-          <li><canvas data-icon3="drop" aria-hidden="true"></canvas><p><b>OK</b> la lâche d’un coup, là où le <b>fantôme</b> transparent l’indique.</p></li>
-          <li><canvas data-icon3="line" aria-hidden="true"></canvas><p><b>Remplis une ligne entière</b> : elle disparaît. Quatre d’un coup, c’est un <span class="nw">Kouign-amann</span> !</p></li>
-          <li><canvas data-icon3="lives" aria-hidden="true"></canvas><p><b>Si le puits déborde</b>, une coiffe s’envole et le puits est vidé. Tu en as trois.</p></li>
-          <li><canvas data-icon3="hats" aria-hidden="true"></canvas><p>Fais toutes les lignes du quai pour gagner la coiffe : <b>bronze, argent, puis or</b>.</p></li>
-          <li class="wide"><canvas data-icon3="endless" aria-hidden="true"></canvas><p><b>Mode infini</b> (bouton en haut) : pas de but, tiens le plus longtemps possible ! Le niveau monte toutes les dix lignes, et le lieu change tous les trois niveaux. Au clavier, <b>X</b> tourne dans l’autre sens.</p></li>
+          <li><canvas data-icon3="move" aria-hidden="true"></canvas><p data-i18n-html="empil.howto.move"></p></li>
+          <li><canvas data-icon3="rotate" aria-hidden="true"></canvas><p data-i18n-html="empil.howto.rotate"></p></li>
+          <li><canvas data-icon3="drop" aria-hidden="true"></canvas><p data-i18n-html="empil.howto.drop"></p></li>
+          <li><canvas data-icon3="line" aria-hidden="true"></canvas><p data-i18n-html="empil.howto.line"></p></li>
+          <li><canvas data-icon3="lives" aria-hidden="true"></canvas><p data-i18n-html="empil.howto.lives"></p></li>
+          <li><canvas data-icon3="hats" aria-hidden="true"></canvas><p data-i18n-html="empil.howto.hats"></p></li>
+          <li class="wide"><canvas data-icon3="endless" aria-hidden="true"></canvas><p data-i18n-html="empil.howto.endless"></p></li>
         </ul>
       </div>
       <footer class="panel-foot">
-        <button class="btn" id="btn-howto3-ok" type="button" data-nav-default>C’est parti !</button>
+        <button class="btn" id="btn-howto3-ok" type="button" data-nav-default data-i18n="common.go"></button>
       </footer>
     </div>
   </section>
 
   <!-- ============ COMMENT JOUER ? (Fusion'Breizh) ============ -->
-  <section class="screen modal" id="screen-howto4" aria-label="Comment jouer à Fusion’Breizh">
+  <section class="screen modal" id="screen-howto4" data-i18n-attr="aria-label:fusion.howto.aria">
     <div class="panel howto has-foot">
-      <header class="panel-head"><h2 class="panel-title">Fusion’Breizh</h2></header>
+      <header class="panel-head"><h2 class="panel-title" data-i18n="fusion.name"></h2></header>
       <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
       <div class="panel-body">
         <ul class="howto-list">
-          <li><canvas data-icon4="move" aria-hidden="true"></canvas><p><b>← ↑ → ↓</b> font glisser toutes les tuiles d’un coup. Au doigt ou à la souris, balaie le plateau.</p></li>
-          <li><canvas data-icon4="merge" aria-hidden="true"></canvas><p><b>Deux tuiles identiques</b> qui se touchent fusionnent en une plus précieuse : pomme + pomme = fraise !</p></li>
-          <li><canvas data-icon4="chain" aria-hidden="true"></canvas><p>De la pomme au <b>Mont-Saint-Michel</b> : 2, 4, 8… jusqu’au célèbre <b>4096</b>. La chaîne est rappelée à côté du plateau.</p></li>
-          <li><canvas data-icon4="undo" aria-hidden="true"></canvas><p><b>OK</b> annule ton dernier coup et coûte une coiffe. Si le plateau est bloqué, une coiffe te sauve d’office. Tu en as trois.</p></li>
-          <li><canvas data-icon4="hats" aria-hidden="true"></canvas><p>Fabrique la tuile du lieu pour gagner la coiffe : <b>bronze (512), argent (1024), puis or</b> : le Mont-Saint-Michel (4096).</p></li>
-          <li><canvas data-icon4="corner" aria-hidden="true"></canvas><p><b>Astuce :</b> garde ta plus grosse tuile dans un coin et range les autres en escalier.</p></li>
-          <li class="wide"><canvas data-icon4="endless" aria-hidden="true"></canvas><p><b>Mode infini</b> (bouton en haut) : pas de tuile à fabriquer, va le plus loin possible ! Le lieu change à 256 puis à 1024, et une coiffe te revient.</p></li>
+          <li><canvas data-icon4="move" aria-hidden="true"></canvas><p data-i18n-html="fusion.howto.move"></p></li>
+          <li><canvas data-icon4="merge" aria-hidden="true"></canvas><p data-i18n-html="fusion.howto.merge"></p></li>
+          <li><canvas data-icon4="chain" aria-hidden="true"></canvas><p data-i18n-html="fusion.howto.chain"></p></li>
+          <li><canvas data-icon4="undo" aria-hidden="true"></canvas><p data-i18n-html="fusion.howto.undo"></p></li>
+          <li><canvas data-icon4="hats" aria-hidden="true"></canvas><p data-i18n-html="fusion.howto.hats"></p></li>
+          <li><canvas data-icon4="corner" aria-hidden="true"></canvas><p data-i18n-html="fusion.howto.corner"></p></li>
+          <li class="wide"><canvas data-icon4="endless" aria-hidden="true"></canvas><p data-i18n-html="fusion.howto.endless"></p></li>
         </ul>
       </div>
       <footer class="panel-foot">
-        <button class="btn" id="btn-howto4-ok" type="button" data-nav-default>C’est parti !</button>
+        <button class="btn" id="btn-howto4-ok" type="button" data-nav-default data-i18n="common.go"></button>
       </footer>
     </div>
   </section>
 
   <!-- ============ COMMENT JOUER ? (Curl'Breizh) ============ -->
-  <section class="screen modal" id="screen-howto5" aria-label="Comment jouer à Curl’Breizh">
+  <section class="screen modal" id="screen-howto5" data-i18n-attr="aria-label:howto5.aria">
     <div class="panel howto has-foot">
-      <header class="panel-head"><h2 class="panel-title">Curl’Breizh</h2></header>
+      <header class="panel-head"><h2 class="panel-title" data-i18n="curling.name"></h2></header>
       <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
       <div class="panel-body">
         <ul class="howto-list">
-          <li><canvas data-icon5="duel" aria-hidden="true"></canvas><p><b>Un duel !</b> Tu lances les pierres <b>rouges</b>, ton adversaire les <b>jaunes</b> : Yannig, Surcouf ou Merlin, chacun son tour. Tout se joue sur plusieurs manches.</p></li>
-          <li><canvas data-icon5="aim" aria-hidden="true"></canvas><p><b>← →</b> orientent le tir, puis <b>OK</b> fixe la visée. Mais Micheline <b>respire</b> : la ligne dérive avec son souffle. Appuie quand l’aiguille est dans le vert !</p></li>
-          <li><canvas data-icon5="power" aria-hidden="true"></canvas><p>Une jauge monte et descend : <b>OK</b> l’arrête et lance la pierre. Trop courte, elle n’atteint pas la ligne ; trop longue, elle sort. <b>↓</b> revient à la visée.</p></li>
-          <li><canvas data-icon5="brush" aria-hidden="true"></canvas><p><b>Brosse devant la pierre !</b> <b>←</b> ou <b>→</b> la tire du côté brossé, <b>↑</b> brosse des deux côtés pour l’allonger. Les brosseurs se fatiguent vite. Pendant le tour de l’adversaire, tiens <b>OK</b> pour accélérer.</p></li>
-          <li><canvas data-icon5="house" aria-hidden="true"></canvas><p><b>Le décompte :</b> à la fin de la manche, seule l’équipe dont la pierre est <b>la plus proche du bouton</b> marque : un point par pierre mieux placée que la meilleure de l’autre. Une pierre peut en <b>chasser</b> une autre, et la <b>dernière pierre</b> est un avantage.</p></li>
-          <li><canvas data-icon5="hats" aria-hidden="true"></canvas><p>Gagne la partie pour la coiffe : <b>bronze, argent, puis or</b>. Plus ton avance est grande, plus tu as d’étoiles !</p></li>
-          <li class="wide"><canvas data-icon5="duo" aria-hidden="true"></canvas><p><b>À deux ?</b> Sur l’écran des patinoires, choisis <b>Un ami</b> au lieu de l’ordinateur : vous vous passez la télécommande (ou le clavier, ou l’écran) pour chaque pierre. Pas de coiffe en jeu, juste le plaisir de gagner.</p></li>
+          <li><canvas data-icon5="duel" aria-hidden="true"></canvas><p data-i18n-html="howto5.duel"></p></li>
+          <li><canvas data-icon5="aim" aria-hidden="true"></canvas><p data-i18n-html="howto5.aim"></p></li>
+          <li><canvas data-icon5="power" aria-hidden="true"></canvas><p data-i18n-html="howto5.power"></p></li>
+          <li><canvas data-icon5="brush" aria-hidden="true"></canvas><p data-i18n-html="howto5.brush"></p></li>
+          <li><canvas data-icon5="house" aria-hidden="true"></canvas><p data-i18n-html="howto5.house"></p></li>
+          <li><canvas data-icon5="hats" aria-hidden="true"></canvas><p data-i18n-html="howto5.hats"></p></li>
+          <li class="wide"><canvas data-icon5="duo" aria-hidden="true"></canvas><p data-i18n-html="howto5.duo"></p></li>
         </ul>
       </div>
       <footer class="panel-foot">
-        <button class="btn" id="btn-howto5-ok" type="button" data-nav-default>C’est parti !</button>
+        <button class="btn" id="btn-howto5-ok" type="button" data-nav-default data-i18n="common.go"></button>
       </footer>
     </div>
   </section>
 
   <!-- ============ CARNET DES PRODUITS ============ -->
-  <section class="screen modal" id="screen-carnet" aria-label="Carnet des produits">
+  <section class="screen modal" id="screen-carnet" data-i18n-attr="aria-label:carnet.aria">
     <div class="panel carnet">
       <header class="panel-head">
-        <h2 class="panel-title">Carnet des produits</h2>
-        <button class="icon-btn small corner" id="btn-carnet-close" type="button" aria-label="Fermer">
+        <h2 class="panel-title" data-i18n="carnet.title"></h2>
+        <button class="icon-btn small corner" id="btn-carnet-close" type="button" data-i18n-attr="aria-label:common.close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>
         </button>
       </header>
@@ -303,17 +303,17 @@
   </section>
 
   <!-- ============ LA MUSIQUE : CRÉDITS DES ENREGISTREMENTS ============ -->
-  <section class="screen modal" id="screen-credits" aria-label="Crédits de la musique">
+  <section class="screen modal" id="screen-credits" data-i18n-attr="aria-label:credits.aria">
     <div class="panel credits">
       <header class="panel-head">
-        <h2 class="panel-title">La musique</h2>
-        <button class="icon-btn small corner" id="btn-credits-close" type="button" aria-label="Fermer" data-nav-default>
+        <h2 class="panel-title" data-i18n="credits.title"></h2>
+        <button class="icon-btn small corner" id="btn-credits-close" type="button" data-i18n-attr="aria-label:common.close" data-nav-default>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>
         </button>
       </header>
       <canvas class="orn band" data-orn="band" aria-hidden="true"></canvas>
       <div class="panel-body">
-        <p class="credits-intro">De vrais enregistrements, utilisés avec leur licence. Les airs sont traditionnels ; chaque piste a seulement été découpée, adoucie aux extrémités et ajustée en volume.</p>
+        <p class="credits-intro" data-i18n="credits.intro"></p>
         <ul class="credits-list" id="credits-list"></ul>
       </div>
     </div>
@@ -321,13 +321,22 @@
 
   <!-- aide des touches : visible seulement avec une télécommande ou un clavier -->
   <div class="keys" id="keys" aria-hidden="true">
-    <span><i class="kc"><svg viewBox="0 0 24 24"><path d="M12 2l4 5h-8zM12 22l-4-5h8zM2 12l5-4v8zM22 12l-5-4v8z" fill="currentColor"/></svg></i>Choisir</span>
-    <span><i class="kc">OK</i>Valider</span>
-    <span><i class="kc"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -4)"/></svg></i>Retour</span>
+    <span><i class="kc"><svg viewBox="0 0 24 24"><path d="M12 2l4 5h-8zM12 22l-4-5h8zM2 12l5-4v8zM22 12l-5-4v8z" fill="currentColor"/></svg></i><span data-i18n="keys.choose"></span></span>
+    <span><i class="kc">OK</i><span data-i18n="keys.ok"></span></span>
+    <span><i class="kc"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -4)"/></svg></i><span data-i18n="keys.back"></span></span>
   </div>
 </div>
 
 <script src="js/core/util.js"></script>
+<script src="js/core/i18n.js"></script>
+<script src="js/lang/fr/common.js"></script>
+<script src="js/lang/fr/products.js"></script>
+<script src="js/lang/fr/music.js"></script>
+<script src="js/lang/fr/slice.js"></script>
+<script src="js/lang/fr/galette.js"></script>
+<script src="js/lang/fr/empil.js"></script>
+<script src="js/lang/fr/fusion.js"></script>
+<script src="js/lang/fr/curling.js"></script>
 <script src="js/core/nav.js"></script>
 <script src="js/art/draw.js"></script>
 <script src="js/art/ornaments.js"></script>

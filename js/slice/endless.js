@@ -8,6 +8,7 @@
 (function () {
   'use strict';
   const MG = window.MG, U = MG.util;
+  const tr = MG.t;                                           // les textes viennent de js/lang/<langue>/slice.js
   const STAGE_LEN = 48;            // secondes de jeu par étape
   const BONUS_SECONDS = 6;         // durée du fest-noz qui clôt chaque étape
   const GRACE = 2.2;               // secondes sans pénalité après un fest-noz ou une pluie de crêpes : les produits encore en l'air ne coûtent rien
@@ -19,15 +20,15 @@
   const POOLS = MG.levels.map((l) => l.pool);       // produits : de plus en plus variés (bronze, argent, or)
 
   const RANKS = [
-    { at: 0, name: 'Mousse' },
-    { at: 40, name: 'Matelot' },
-    { at: 100, name: 'Pêcheur' },
-    { at: 180, name: 'Corsaire' },
-    { at: 300, name: 'Maître crêpier' },
-    { at: 460, name: 'Capitaine' },
-    { at: 700, name: 'Amiral de Saint-Malo' },
-    { at: 1000, name: 'Gardien du Mont' },
-    { at: 1500, name: 'Légende bretonne' },
+    { at: 0, name: tr('slice.rank.mousse') },
+    { at: 40, name: tr('slice.rank.matelot') },
+    { at: 100, name: tr('slice.rank.pecheur') },
+    { at: 180, name: tr('slice.rank.corsaire') },
+    { at: 300, name: tr('slice.rank.crepier') },
+    { at: 460, name: tr('slice.rank.capitaine') },
+    { at: 700, name: tr('slice.rank.amiral') },
+    { at: 1000, name: tr('slice.rank.gardien') },
+    { at: 1500, name: tr('slice.rank.legende') },
   ];
 
   /* courbe de difficulté : « intensité » i (0 au départ, +1 par étape) → réglages. Entre deux repères on interpole ; au-delà du dernier, on plafonne.
@@ -64,7 +65,7 @@
      tune : réglages de lancer pendant l'événement ; safe : rien ne se perd ; double : points ×2 ; hot : une zone ×2 ; fog : zones non éclairées */
   const EVENTS = {
     crepes: {
-      title: 'Pluie de crêpes !', sub: 'Points ×2, rien ne se perd', badge: 'CRÊPES ×2', c1: '#ffe6a0', c2: '#e8a33a',
+      title: tr('slice.event.crepes.title'), sub: tr('slice.event.crepes.sub'), badge: tr('slice.event.crepes.badge'), c1: '#ffe6a0', c2: '#e8a33a',
       dur: 6.5, from: 1, w: 3, safe: true, double: true,
       tune(lv) {
         lv.pool = ['crepes']; lv.count = [4, 4]; lv.maxCount = 5; lv.maxItems = 16; lv.hazard = [0, 0]; lv.special = 0;
@@ -72,20 +73,20 @@
       },
     },
     urchins: {
-      title: 'Banc d’oursins !', sub: 'Ça pique : attends qu’ils passent', badge: 'OURSINS !', c1: '#d9b2ff', c2: '#7b3fa8',
+      title: tr('slice.event.urchins.title'), sub: tr('slice.event.urchins.sub'), badge: tr('slice.event.urchins.badge'), c1: '#d9b2ff', c2: '#7b3fa8',
       dur: 10, from: 2, w: 2,
       tune(lv) {
         lv.count = [2.3, 2.3]; lv.maxCount = 4; lv.maxItems = 9; lv.hazard = [0.3, 0.3]; lv.maxHazards = 3;
         lv.interval = [1.2, 1.2]; lv.special = 0;
       },
-      end(d, ev) { if (d.g.hazardHits === ev.hits0 && d.g.sliced - ev.sliced0 >= 6) d.bonus(25, 'Esquivé !'); },
+      end(d, ev) { if (d.g.hazardHits === ev.hits0 && d.g.sliced - ev.sliced0 >= 6) d.bonus(25, tr('slice.bonus.dodged')); },
     },
     gold: {
-      title: 'Zone ×2 !', sub: 'Tranche dans la zone rose : points doublés', badge: 'ZONE ×2', c1: '#ffb3da', c2: '#ff5ca8',
+      title: tr('slice.event.gold.title'), sub: tr('slice.event.gold.sub'), badge: tr('slice.event.gold.badge'), c1: '#ffb3da', c2: '#ff5ca8',
       dur: 14, from: 1, w: 3, hot: true,
     },
     fog: {
-      title: 'Brume sur la baie', sub: 'Les zones ne s’éclairent plus', badge: 'BRUME', c1: '#e6eefc', c2: '#8aa4cf',
+      title: tr('slice.event.fog.title'), sub: tr('slice.event.fog.sub'), badge: tr('slice.event.fog.badge'), c1: '#e6eefc', c2: '#8aa4cf',
       dur: 11, from: 2, w: 2, fog: true,
     },
   };
@@ -93,8 +94,8 @@
   /** une partie neuve : l'objet « niveau » que le moteur lit (le directeur en réécrit les réglages en cours de route) */
   function make() {
     return {
-      id: 'endless', endless: true, tier: STAGES[0].tier, name: 'Mode infini', place: 'Le Tour de Bretagne', scene: STAGES[0].scene,
-      blurb: 'Pas d’objectif : tiens le plus longtemps possible, d’une côte à l’autre.',
+      id: 'endless', endless: true, tier: STAGES[0].tier, name: tr('common.endless.name'), place: tr('common.endless.place'), scene: STAGES[0].scene,
+      blurb: tr('slice.endless.blurb'),
       level: 0, target: Infinity, lives: 3, g: 1.5,
       pool: POOLS[0], interval: [1.7, 1.7], count: [1, 1], maxCount: 3, maxItems: 6,
       hazardFrom: 0, hazard: [0, 0], maxHazards: 1, special: 0.035,
@@ -165,7 +166,7 @@
       // rangs
       while (this.rank + 1 < RANKS.length && g.score >= RANKS[this.rank + 1].at) {
         this.rank++;
-        this.say('Rang : ' + RANKS[this.rank].name + ' !', '#ffd23a', 56, 2.4);
+        this.say(tr('slice.rank.say', { name: RANKS[this.rank].name }), '#ffd23a', 56, 2.4);
         sfx('star', Math.min(this.rank, 4));
         this._note('rang ' + RANKS[this.rank].name);
       }
@@ -269,12 +270,12 @@
       if (g.frenzyT < BONUS_SECONDS) {
         if (g.frenzyT <= 0) { g.frenzyAcc = 0.1; g.specialCd = 16; }
         g.frenzyT = BONUS_SECONDS; g.lockT = 0;
-        g._emit('onBanner', 'Fest-Noz !', 'Fin de l’étape ' + this.stage + ' : points ×2', 1500);
+        g._emit('onBanner', tr('slice.stage.fest'), tr('slice.stage.festSub', { n: this.stage }), 1500);
         sfx('power');
       }
       if (g.missed + g.hazardHits === this.err0) {                 // aucune coiffe perdue pendant l'étape
         this.perfect++;
-        this.bonus(10 + 2 * this.stage, 'Étape parfaite !');
+        this.bonus(10 + 2 * this.stage, tr('slice.bonus.perfect'));
       }
       this._note('bonus');
     }
@@ -293,10 +294,10 @@
       if (g.lives < lv.lives) {
         g.lives++;
         g._emit('onLives', g.lives, lv.lives, false);
-        this.say('+1 coiffe !', '#ff9fc4', 50, 2);
+        this.say(tr('slice.stage.hat'), '#ff9fc4', 50, 2);
       }
       this._announce(false);
-      g._emit('onBanner', st.place, 'Étape ' + this.stage, 1800);
+      g._emit('onBanner', st.place, tr('slice.stage.label', { n: this.stage }), 1800);
       sfx('go'); sfx('star', 2);
       this._tune();
       this._note('étape ' + this.stage + ' ' + st.scene);
