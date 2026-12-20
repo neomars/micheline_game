@@ -3,6 +3,8 @@
 
 Pour chaque piste : télécharge l'original s'il manque (dossier tools/.cache/), le découpe, ajoute un fondu d'entrée et de sortie,
 règle le volume (norme EBU R128, deux passes, gain linéaire) et l'encode en MP3 dans music/.
+Chaque MP3 est ensuite recopié en Ogg Opus (music/<piste>.ogg) : c'est le format de secours des navigateurs sans décodeur MP3
+(certains Firefox et Chromium sous Linux) ; le jeu ne le lit que si le MP3 est illisible.
 Puis réécrit music/CREDITS.md et js/core/tracks.js (la liste que lit le jeu).
 
 Une piste dont l'original est introuvable est laissée de côté : le jeu l'ignore, et si une liste entière manque il joue
@@ -11,6 +13,7 @@ la cornemuse synthétisée. Il faut ffmpeg (sudo apt install ffmpeg) et Python 3
   python3 tools/make-music.py              télécharge ce qui manque puis encode tout
   python3 tools/make-music.py --offline    n'utilise que les originaux déjà présents dans tools/.cache/
   python3 tools/make-music.py --only scotland-the-brave amazing-grace
+  python3 tools/make-music.py --ogg-only   ne refait que les Ogg Opus, d'après les MP3 déjà présents (rien à télécharger)
 Variable d'environnement MUSIC_FETCH_UA : identifiant envoyé aux sites (Wikimedia demande un identifiant précis avec un contact).
 """
 import argparse, json, os, re, subprocess, sys, time, urllib.error, urllib.request
@@ -79,10 +82,23 @@ def encode(src, dst, t, lufs):
     return dur
 
 
+def make_ogg(src_mp3, dst, t):
+    """recopie un MP3 fini (déjà découpé, fondu et normalisé) en Ogg Opus ≈ 80 kb/s : le format de secours des navigateurs sans décodeur MP3"""
+    tmp = dst + '.part'
+    meta = ['-map_metadata', '-1', '-metadata', 'title=' + t['title'], '-metadata', 'artist=' + t['author'],
+            '-metadata', 'copyright=' + t['licence'], '-metadata', 'comment=Source : ' + t['page']]
+    p = run(['ffmpeg', '-hide_banner', '-nostats', '-v', 'error', '-y', '-i', src_mp3, '-vn', '-c:a', 'libopus', '-b:a', '80k',
+             '-vbr', 'on', '-application', 'audio', '-f', 'ogg'] + meta + [tmp])
+    if p.returncode != 0:
+        raise RuntimeError('encodage Ogg : ' + p.stderr[-300:])
+    os.replace(tmp, dst)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--offline', action='store_true', help='ne rien télécharger')
     ap.add_argument('--only', nargs='*', help='ne traiter que ces pistes')
+    ap.add_argument('--ogg-only', action='store_true', help='ne refaire que les Ogg Opus, d’après les MP3 déjà présents dans music/')
     ap.add_argument('--no-encode', action='store_true', help='ne pas réencoder : seulement réécrire CREDITS.md et tracks.js d’après music/')
     a = ap.parse_args()
     if not a.no_encode and not run(['ffmpeg', '-version']).stdout:
@@ -96,6 +112,16 @@ def main():
         dst = os.path.join(OUT, tid + '.mp3')
         if a.no_encode:
             continue
+        if a.ogg_only:
+            if os.path.exists(dst):
+                try:
+                    make_ogg(dst, os.path.join(OUT, tid + '.ogg'), t)
+                    report[tid] = 'Ogg ok, %.1f Mo' % (os.path.getsize(os.path.join(OUT, tid + '.ogg')) / 1e6)
+                except RuntimeError as e:
+                    report[tid] = str(e)
+            else:
+                report[tid] = 'MP3 absent'
+            continue
         src = os.path.join(CACHE, t['cache'])
         if not os.path.exists(src):
             if a.offline:
@@ -108,7 +134,8 @@ def main():
                 report[tid] = 'téléchargement impossible : %s' % e; continue
         try:
             d = encode(src, dst, t, cfg.get('loudness_lufs', -18))
-            report[tid] = 'ok, %d s, %.1f Mo' % (d, os.path.getsize(dst) / 1e6)
+            make_ogg(dst, os.path.join(OUT, tid + '.ogg'), t)
+            report[tid] = 'ok, %d s, %.1f Mo (+ Ogg %.1f Mo)' % (d, os.path.getsize(dst) / 1e6, os.path.getsize(os.path.join(OUT, tid + '.ogg')) / 1e6)
         except RuntimeError as e:
             report[tid] = 'encodage impossible : %s' % e
     # ce qui existe dans music/ : base du manifeste et des crédits
@@ -129,18 +156,24 @@ def js(s):
     return json.dumps(s, ensure_ascii=False)
 
 
-def rev_of(tid):
+def rev_of(tid, ext='mp3'):
     import hashlib
-    return hashlib.sha1(open(os.path.join(OUT, tid + '.mp3'), 'rb').read()).hexdigest()[:10]
+    return hashlib.sha1(open(os.path.join(OUT, tid + '.' + ext), 'rb').read()).hexdigest()[:10]
+
+
+def has_ogg(tid):
+    return os.path.exists(os.path.join(OUT, tid + '.ogg'))
 
 
 def write_tracks_js(have, lists):
     # « sub » (l'instrument) et « by » (les auteurs et leur rôle) sont des textes affichés : ils vivent dans js/lang/<langue>/music.js (clés track.<id>.sub et track.<id>.by),
     # pas dans ce fichier (tools/check-lang.js vérifie que chaque piste en a un)
-    # « rev » : l'empreinte du fichier MP3 ; le préchargement silencieux (js/core/musiccache.js) s'en sert pour ne jamais rejouer l'ancienne copie d'une piste régénérée
-    files = ',\n'.join('    %s: { src: %s, rev: %s, title: %s, lic: %s, page: %s, gain: %s }' % (
-        js(tid), js('music/' + tid + '.mp3'), js(rev_of(tid)), js(t['title']), js(t.get('lic', t['licence'])),
-        js(t['page']), js(t.get('gain', 1))) for tid, t in have.items())
+    # « rev » : l'empreinte du fichier (MP3, et de même pour l'Ogg) ; le préchargement silencieux (js/core/musiccache.js) s'en sert pour ne jamais rejouer l'ancienne copie d'une piste régénérée
+    # « ogg » : le même morceau en Ogg Opus, lu seulement si le navigateur ne sait pas lire le MP3 (recorded.js)
+    files = ',\n'.join('    %s: { src: %s, rev: %s,%s title: %s, lic: %s, page: %s, gain: %s }' % (
+        js(tid), js('music/' + tid + '.mp3'), js(rev_of(tid)),
+        (' ogg: { src: %s, rev: %s },' % (js('music/' + tid + '.ogg'), js(rev_of(tid, 'ogg')))) if has_ogg(tid) else '',
+        js(t['title']), js(t.get('lic', t['licence'])), js(t['page']), js(t.get('gain', 1))) for tid, t in have.items())
     ls = ',\n'.join('    %s: %s' % (k, js(v)) for k, v in lists.items())
     with open(os.path.join(ROOT, 'js', 'core', 'tracks.js'), 'w', encoding='utf-8') as f:
         f.write('/* Micheline — pistes de musique enregistrée (fichiers de music/). GÉNÉRÉ par tools/make-music.py d’après tools/music-sources.json :\n'
@@ -175,11 +208,11 @@ def write_credits(have, lists, cfg):
     for tid in used:
         t = have[tid]
         where = ', '.join(k for k, v in lists.items() if tid in v) or '—'
-        rows.append('### %s\n\n- Fichier : `music/%s.mp3` (écrans : %s)\n- Interprétation / auteur : %s\n- Licence : %s\n- Source : %s\n- Original téléchargé : %s\n' % (
+        rows.append('### %s\n\n- Fichiers : `music/%s.mp3` et `.ogg` (écrans : %s)\n- Interprétation / auteur : %s\n- Licence : %s\n- Source : %s\n- Original téléchargé : %s\n' % (
             t['title'], tid, where, t['author'], t['licence'], t['page'], t['source']))
     with open(os.path.join(OUT, 'CREDITS.md'), 'w', encoding='utf-8') as f:
         f.write('# Crédits de la musique\n\nLes pistes de ce dossier sont de vrais enregistrements, utilisés avec les licences indiquées par leurs sources.\n'
-                'Chacune a été **découpée, dotée d’un fondu d’entrée et de sortie, ajustée en volume et ré-encodée en MP3** (script `tools/make-music.py`) ; '
+                'Chacune a été **découpée, dotée d’un fondu d’entrée et de sortie, ajustée en volume et ré-encodée en MP3, puis recopiée en Ogg Opus** (le format de secours des navigateurs sans décodeur MP3 ; script `tools/make-music.py`) ; '
                 'rien d’autre n’a été modifié.\n\n'
                 'Les airs eux-mêmes sont traditionnels (domaine public) ; ce sont les enregistrements qui ont leur propre régime, précisé ci-dessous.\n'
                 'Pour les pistes en Creative Commons BY-SA, il faut conserver cette mention d’auteur, et toute version modifiée de la piste doit rester en BY-SA.\n\n'

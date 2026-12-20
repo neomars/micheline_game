@@ -4,6 +4,7 @@
    et sans réseau : recorded.js demande ici l'adresse d'une copie locale (url) avant de se rabattre sur le fichier du serveur.
    Il ne fait rien là où il serait inutile ou impossible : application Fire TV (les pistes sont déjà dans le paquet), fichier local (file://),
    page non sécurisée ou bac à sable sans cache, économiseur de données activé. Tout échec est muet : on réessaiera au lancement suivant.
+   On ne met en cache que le format que le navigateur lira (MP3, ou Ogg Opus s'il n'a pas de décodeur MP3 : voir recorded.js, source).
    La clé d'une copie contient l'empreinte de la piste (rev, écrite par tools/make-music.py) : une piste régénérée ne ressert jamais l'ancienne. */
 (function () {
   'use strict';
@@ -17,7 +18,13 @@
   let started = false;
 
   const tracks = () => MG.tracks || { files: {}, lists: {} };
-  const keyOf = (f) => f.src + '?v=' + (f.rev || '0');
+  /** le fichier à garder pour cette piste : celui que recorded.js lira ({ src, rev, mime }), ou rien si le navigateur n'en lit aucun */
+  const sourceOf = (id) => {
+    if (MG.recorded && MG.recorded.source) return MG.recorded.source(id);
+    const f = tracks().files[id];
+    return f && f.src ? { fmt: 'mp3', src: f.src, rev: f.rev || '0', mime: 'audio/mpeg' } : null;
+  };
+  const keyOf = (s) => s.src + '?v=' + (s.rev || '0');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   /** vrai si le préchargement a un sens ici */
@@ -35,39 +42,40 @@
   /** l'empreinte de l'ensemble : elle change dès qu'une piste est ajoutée, retirée ou régénérée */
   function revision() {
     const t = tracks();
-    return Object.keys(t.files).sort().map((id) => id + ':' + (t.files[id].rev || '0')).join(',');
+    return Object.keys(t.files).sort().map((id) => { const s = sourceOf(id); return id + ':' + (s ? s.fmt + s.rev : '-'); }).join(',');
   }
 
-  async function adopt(id, blob) {
+  async function adopt(id, blob, mime) {
     if (urls[id]) return;
-    urls[id] = URL.createObjectURL(blob.type === 'audio/mpeg' ? blob : new Blob([blob], { type: 'audio/mpeg' }));
+    urls[id] = URL.createObjectURL(blob.type === mime ? blob : new Blob([blob], { type: mime }));
   }
 
   async function run() {
-    const t = tracks(), ids = Object.keys(t.files);
+    const t = tracks(), ids = Object.keys(t.files).filter((id) => sourceOf(id));
     state.total = ids.length; state.done = 0; state.state = 'running';
     const cache = await caches.open(CACHE);
-    const want = new Set(ids.map((id) => new URL(keyOf(t.files[id]), location.href).href));
+    const want = new Set(ids.map((id) => new URL(keyOf(sourceOf(id)), location.href).href));
 
     // 1. ce qui est périmé (ancienne empreinte, piste retirée) est jeté ; ce qui est déjà en cache sert tout de suite
     for (const req of await cache.keys()) if (!want.has(req.url)) await cache.delete(req);
     for (const id of ids) {
-      const hit = await cache.match(keyOf(t.files[id]));
-      if (hit) { await adopt(id, await hit.blob()); state.done++; }
+      const s = sourceOf(id), hit = await cache.match(keyOf(s));
+      if (hit) { await adopt(id, await hit.blob(), s.mime); state.done++; }
     }
 
     // 2. ce qui manque se télécharge, une piste après l'autre, sans gêner la musique en cours
     for (const id of ids) {
       if (urls[id]) continue;
-      const f = t.files[id];
+      const s = sourceOf(id);
+      if (!s) continue;                                                       // entre-temps, recorded.js a jugé ce format illisible
       try {
-        const res = await fetch(f.src, { priority: 'low', credentials: 'same-origin' });
+        const res = await fetch(s.src, { priority: 'low', credentials: 'same-origin' });
         if (!res.ok || res.status !== 200) continue;
         const blob = await res.blob();
         if (blob.size < 2000) continue;                                       // une page d'erreur déguisée, pas une piste
-        const audio = new Blob([blob], { type: 'audio/mpeg' });
-        try { await cache.put(keyOf(f), new Response(audio, { headers: { 'Content-Type': 'audio/mpeg' } })); } catch (e) { continue; }   // cache plein ou refusé : on réessaiera
-        await adopt(id, audio);
+        const audio = new Blob([blob], { type: s.mime });
+        try { await cache.put(keyOf(s), new Response(audio, { headers: { 'Content-Type': s.mime } })); } catch (e) { continue; }   // cache plein ou refusé : on réessaiera
+        await adopt(id, audio, s.mime);
         state.done++;
       } catch (e) { /* hors ligne ou serveur absent : muet */ }
       await sleep(300);
