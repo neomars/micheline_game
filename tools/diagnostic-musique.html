@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Micheline — diagnostic de la musique</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #1d2b3a; }
+  button { font: inherit; padding: .5rem 1rem; margin-right: .5rem; cursor: pointer; }
+  pre { background: #f2f5f8; border: 1px solid #cfd8e1; border-radius: 6px; padding: .8rem; white-space: pre-wrap; word-break: break-word; min-height: 6rem; }
+</style>
+</head>
+<body>
+<h1>Diagnostic de la musique</h1>
+<p>Cette page vérifie si votre navigateur sait lire les pistes de <code>music/</code> (MP3, puis Ogg Opus en secours) et dit pourquoi on n'entendrait que la cornemuse synthétisée.
+Ouvrez-la depuis le même serveur que le jeu (par exemple <code>http://localhost:8000/tools/diagnostic-musique.html</code>) ou directement depuis le dossier, puis cliquez sur le bouton : un clic est nécessaire pour que le navigateur accepte de jouer du son.</p>
+<p><button id="go">Lancer le test</button><button id="copy" disabled>Copier le résultat</button></p>
+<pre id="out">En attente du clic…</pre>
+<script>window.MG = {};</script>
+<script src="../js/core/tracks.js"></script>
+<script>
+(function () {
+  'use strict';
+  const out = document.getElementById('out');
+  const FORMATS = [
+    { fmt: 'mp3', test: 'audio/mpeg', file: (f) => f.src },
+    { fmt: 'ogg', test: 'audio/ogg; codecs="opus"', file: (f) => f.ogg && f.ogg.src },
+  ];
+  const lines = [];
+  const say = (s) => { lines.push(s); out.textContent = lines.join('\n'); };
+
+  /** charge un fichier dans un <audio> neuf : résultat « ok », ou la raison de l'échec (code d'erreur du navigateur) */
+  function load(url) {
+    return new Promise((resolve) => {
+      const a = new Audio();
+      a.preload = 'auto';
+      const done = (r) => { clearTimeout(t); a.removeAttribute('src'); a.load(); resolve(r); };
+      const t = setTimeout(() => done({ ok: false, why: 'pas de réponse au bout de 20 s (réseau, ou fichier trop lent)', a }), 20000);
+      a.addEventListener('loadedmetadata', () => done({ ok: true, why: 'durée ' + a.duration.toFixed(1) + ' s', a }));
+      a.addEventListener('error', () => done({ ok: false, why: 'erreur ' + (a.error ? a.error.code + (a.error.message ? ' « ' + a.error.message + ' »' : '') : '?') + ' (1 annulé, 2 réseau, 3 décodage, 4 format ou fichier introuvable)', a }));
+      a.src = url;
+    });
+  }
+  /** joue ~1,5 s à faible volume : le navigateur accepte-t-il de démarrer, et le temps avance-t-il ? */
+  async function play(url) {
+    const a = new Audio(url);
+    a.volume = 0.15;
+    try { await a.play(); } catch (e) { return 'play() refusé : ' + e.name + ' — ' + e.message; }
+    await new Promise((r) => setTimeout(r, 1500));
+    const t = a.currentTime;
+    a.pause();
+    return t > 0.5 ? 'lecture ok (' + t.toFixed(1) + ' s écoulées)' : 'play() accepté mais le temps n’avance pas (' + t.toFixed(2) + ' s) : pas de périphérique audio ?';
+  }
+
+  async function run() {
+    lines.length = 0;
+    document.getElementById('go').disabled = true;
+    say('Page : ' + location.href);
+    say('Navigateur : ' + navigator.userAgent);
+    say('Contexte sécurisé : ' + window.isSecureContext + ' · Cache Storage : ' + ('caches' in window));
+    const probe = new Audio();
+    say('\nCe que le navigateur dit savoir lire :');
+    for (const F of FORMATS) say('  ' + F.fmt + ' (' + F.test + ') : ' + (probe.canPlayType(F.test) || 'non'));
+    say('  wav : ' + (probe.canPlayType('audio/wav') || 'non') + ' · ogg vorbis : ' + (probe.canPlayType('audio/ogg; codecs="vorbis"') || 'non'));
+    const files = (window.MG.tracks && window.MG.tracks.files) || {};
+    const ids = Object.keys(files);
+    if (!ids.length) { say('\nAucune piste dans tracks.js : le jeu joue toujours la cornemuse synthétisée.'); return end(); }
+    say('\nChargement de chaque fichier :');
+    const good = {};
+    for (const id of ids) {
+      for (const F of FORMATS) {
+        const file = F.file(files[id]);
+        if (!file) { say('  ' + id + ' ' + F.fmt + ' : pas de fichier déclaré'); continue; }
+        const url = new URL('../' + file, location.href).href;
+        const r = await load(url);
+        say('  ' + id + ' ' + F.fmt + ' : ' + (r.ok ? 'ok, ' : 'ÉCHEC, ') + r.why);
+        if (r.ok && !good[F.fmt]) good[F.fmt] = url;
+      }
+    }
+    say('\nLecture réelle (1,5 s, volume faible) :');
+    for (const F of FORMATS) say('  ' + F.fmt + ' : ' + (good[F.fmt] ? await play(good[F.fmt]) : 'aucune piste ne se charge dans ce format'));
+    const any = good.mp3 || good.ogg;
+    say('\nConclusion : ' + (any
+      ? 'ce navigateur sait lire la musique du jeu (' + (good.mp3 ? 'MP3' : 'Ogg Opus seulement') + '). Si le jeu n’en joue pas, recopiez le résultat ci-dessus.'
+      : 'ce navigateur ne lit aucun des fichiers : le jeu retombe sur la cornemuse synthétisée. Voyez la raison de chaque échec ci-dessus (décodeur absent, fichier introuvable, réseau).'));
+    end();
+  }
+  function end() { document.getElementById('go').disabled = false; document.getElementById('copy').disabled = false; }
+
+  document.getElementById('go').addEventListener('click', () => { run().catch((e) => { say('Erreur du test : ' + e); end(); }); });
+  document.getElementById('copy').addEventListener('click', () => {
+    const txt = lines.join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
+    const r = document.createRange(); r.selectNodeContents(out); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  });
+})();
+</script>
+</body>
+</html>

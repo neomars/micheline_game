@@ -9,7 +9,7 @@ rm -rf "$dest"
 mkdir -p "$dest/music"
 cp -R index.html css fonts js "$dest"/
 shopt -s nullglob
-for f in music/*.mp3; do cp "$f" "$dest/music/"; done
+for f in music/*.mp3 music/*.ogg; do cp "$f" "$dest/music/"; done
 
 for need in index.html js/main.js js/ui.js css/style.css fonts/LilitaOne-latin.woff2; do
   [ -f "$dest/$need" ] || { echo "Fichier manquant dans l'application : $need" >&2; exit 1; }
